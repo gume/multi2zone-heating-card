@@ -138,7 +138,8 @@ export class Multi2ZoneHeatingCard extends LitElement {
     .room-name {
       font-weight: 600;
     }
-    .badges {
+    .badges,
+    .gates {
       display: flex;
       flex-wrap: wrap;
       gap: 4px;
@@ -187,6 +188,7 @@ export class Multi2ZoneHeatingCard extends LitElement {
   private _hass?: HomeAssistant;
   private _unsub?: () => void;
   private _loading = false;
+  private _pending = false;
 
   public set hass(hass: HomeAssistant) {
     this._hass = hass;
@@ -214,6 +216,14 @@ export class Multi2ZoneHeatingCard extends LitElement {
     return 8;
   }
 
+  public static getConfigElement(): HTMLElement {
+    return document.createElement(EDITOR_TYPE);
+  }
+
+  public static getStubConfig(): CardConfig {
+    return { type: `custom:${CARD_TYPE}` };
+  }
+
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     if (this._unsub) {
@@ -222,14 +232,21 @@ export class Multi2ZoneHeatingCard extends LitElement {
     }
   }
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this._hass && !this._unsub) {
+      void this._subscribe();
+    }
+  }
+
   private async _subscribe(): Promise<void> {
     if (!this._hass || this._unsub) {
       return;
     }
+    const entryId = this.config?.entry_id;
     try {
       this._unsub = await this._hass.connection.subscribeEvents(
         (event) => {
-          const entryId = this.config?.entry_id;
           if (!entryId || event.data?.entry_id === entryId) {
             void this._load();
           }
@@ -243,7 +260,12 @@ export class Multi2ZoneHeatingCard extends LitElement {
   }
 
   private async _load(): Promise<void> {
-    if (!this._hass || this._loading) {
+    if (!this._hass) {
+      return;
+    }
+    if (this._loading) {
+      // Coalesce rapid events into one follow-up refresh.
+      this._pending = true;
       return;
     }
     this._loading = true;
@@ -258,6 +280,10 @@ export class Multi2ZoneHeatingCard extends LitElement {
       this._error = this._message(err);
     } finally {
       this._loading = false;
+      if (this._pending) {
+        this._pending = false;
+        void this._load();
+      }
     }
   }
 
@@ -434,11 +460,17 @@ export class Multi2ZoneHeatingCard extends LitElement {
         <div class="badges">
           ${this._chip(`demand ${this._onOff(room.demand)}`, room.demand ? "active" : "idle")}
           ${this._chip(`heat ${this._onOff(room.heating)}`, room.heating ? "active" : "idle")}
-          ${this._chip(`gate ${room.gate_open ? "open" : "closed"}`, room.gate_open ? "warn" : "idle")}
+          ${room.gates.length > 1
+            ? nothing
+            : this._chip(
+                `gate ${room.gate_open ? "open" : "closed"}`,
+                room.gate_open ? "warn" : "idle"
+              )}
           ${room.inhibit ? this._chip(`inhibit: ${room.inhibit_reason}`, "bad") : nothing}
           ${room.parity ? this._chip(`parity: ${room.parity_reason}`, "warn") : nothing}
           ${room.gate_fault ? this._chip("gate fault", "warn") : nothing}
         </div>
+        ${this._renderGates(room)}
         <div class="controls">
           <label>
             Heating
@@ -455,6 +487,22 @@ export class Multi2ZoneHeatingCard extends LitElement {
             ></ha-switch>
           </label>
         </div>
+      </div>
+    `;
+  }
+
+  private _renderGates(room: RoomPayload) {
+    if (!room.gates.length) {
+      return nothing;
+    }
+    return html`
+      <div class="gates">
+        ${room.gates.map((gate) =>
+          this._chip(
+            `${gate.name}: ${gate.on ? "open" : "closed"}`,
+            gate.on ? "warn" : "idle"
+          )
+        )}
       </div>
     `;
   }
@@ -491,7 +539,8 @@ export class Multi2ZoneHeatingCardEditor extends LitElement {
       font-size: 0.85rem;
       color: var(--secondary-text-color);
     }
-    input {
+    input,
+    select {
       padding: 8px;
       border-radius: 6px;
       border: 1px solid var(--divider-color);
@@ -511,27 +560,53 @@ export class Multi2ZoneHeatingCardEditor extends LitElement {
   protected render() {
     return html`
       <div class="form">
-        <label for="entry_id">System entry id (optional)</label>
+        <label for="title">Card title (optional)</label>
         <input
-          id="entry_id"
-          .value=${this.config?.entry_id ?? ""}
-          @change=${this._changed}
+          id="title"
+          .value=${this.config?.title ?? ""}
+          @change=${(event: Event) => this._update("title", event)}
         />
-        <p>Leave empty when only one Multi2Zone system is configured.</p>
+        <p>Leave empty to use the system name.</p>
+
+        <label for="entry_id">System entry id (optional)</label>
+        <select
+          id="entry_id"
+          @change=${(event: Event) => this._update("entry_id", event)}
+        >
+          <option value="" ?selected=${!this.config?.entry_id}>
+            First configured system
+          </option>
+          ${this._systems().map(
+            (system) => html`
+              <option
+                value=${system.entry_id}
+                ?selected=${this.config?.entry_id === system.entry_id}
+              >
+                ${system.name}
+              </option>
+            `
+          )}
+        </select>
+        <p>Choose a system when more than one is configured.</p>
       </div>
     `;
   }
 
-  private _changed(event: Event): void {
-    const value = (event.target as HTMLInputElement).value.trim();
+  private _systems(): Array<{ entry_id: string; name: string }> {
+    return [];
+  }
+
+  private _update(field: "title" | "entry_id", event: Event): void {
+    const value = (event.target as HTMLInputElement | HTMLSelectElement).value.trim();
+    const config: CardConfig = { ...(this.config ?? { type: `custom:${CARD_TYPE}` }) };
+    if (value) {
+      config[field] = value;
+    } else {
+      delete config[field];
+    }
     this.dispatchEvent(
       new CustomEvent("config-changed", {
-        detail: {
-          config: {
-            ...this.config,
-            entry_id: value || undefined,
-          },
-        },
+        detail: { config },
         bubbles: true,
         composed: true,
       })
@@ -550,7 +625,7 @@ window.customCards.push({
 });
 
 console.info(
-  `%c MULTI2ZONE-HEATING-CARD %c 0.1.0 `,
+  `%c MULTI2ZONE-HEATING-CARD %c 0.1.1 `,
   "color: white; background: #2e7d32; font-weight: 700;",
   "color: #2e7d32; background: white; font-weight: 700;"
 );

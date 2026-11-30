@@ -59,6 +59,6 @@ The card calls the integration websocket command
 
 ## Status
 
-Scaffold with a working topology/room/circuit/boiler view and room toggles.
-The card editor currently exposes only the optional `entry_id`.  Visual
-polish and a richer editor are next.
+Working topology/room/circuit/boiler view with room toggles, per-gate state and
+a visual editor (title and optional system).  Browser rendering and a richer
+editor (system picker) are next.

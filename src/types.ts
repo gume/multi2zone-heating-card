@@ -44,6 +44,7 @@ export interface GatePayload {
   id: string;
   name: string;
   entity_id: string;
+  on?: boolean | null;
 }
 
 export interface RoomEntities {
