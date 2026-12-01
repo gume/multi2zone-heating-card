@@ -729,7 +729,7 @@ export class Multi2ZoneHeatingDiagram extends LitElement {
       const y = node.y + 8;
       const h = node.h - 16;
       const tint = node.on && node.fill ? node.fill : MUTED;
-      if (node.title === "floor") {
+      if ((node.title ?? "").toLowerCase() === "floor") {
         return svg`
           <path
             d=${this._spiral(node.x + 14, node.y + node.h / 2)}

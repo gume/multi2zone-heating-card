@@ -523,3 +523,65 @@ describe("formatting", () => {
     assert.equal(formatEntity(undefined), "—");
   });
 });
+
+// ---- rooms that are part of the plant but not of the system -------------------
+
+describe("rooms declared on a circuit", () => {
+  test("draw as their own card with a temperature and no demand", () => {
+    const layout = layoutWith(
+      { "sensor.dining": { state: "20.5", unit: "°C" } },
+      {
+        ...CONFIG,
+        circuits: { c1: { ...CONFIG.circuits.c1, rooms: ["dining"] } },
+        rooms: { dining: { name: "Dining room", temperature: "sensor.dining" } },
+      }
+    );
+    const dining = layout.nodes.find(
+      (node) => node.kind === "room" && node.title === "Dining room"
+    );
+    assert.ok(dining, "the extra room is drawn");
+    assert.equal(dining.value, "20.5 °C");
+    assert.equal(dining.on, false, "it owns no demand");
+    assert.deepEqual(dining.badges, [], "no request, demand or heating badges");
+  });
+
+  test("still show water moving through their loop", () => {
+    // The room owns no demand, but its loop is open whenever the circuit runs.
+    const withExtra = layoutWith(
+      { "sensor.dining": { state: "20.5", unit: "°C" } },
+      {
+        ...CONFIG,
+        circuits: { c1: { ...CONFIG.circuits.c1, rooms: ["dining"] } },
+        rooms: { dining: { name: "Dining room", temperature: "sensor.dining" } },
+      }
+    );
+    assert.deepEqual(
+      withExtra.flows
+        .map((entry) => entry.key)
+        .filter((key) => key.includes("dining"))
+        .sort(),
+      ["c1-flow-dining", "c1-return-dining"]
+    );
+  });
+
+  test("can ask for the floor glyph in any letter case", () => {
+    const layout = layoutWith(
+      { "sensor.dining": { state: "20.5", unit: "°C" } },
+      {
+        ...CONFIG,
+        circuits: { c1: { ...CONFIG.circuits.c1, rooms: ["dining"] } },
+        rooms: {
+          dining: {
+            name: "Dining room",
+            temperature: "sensor.dining",
+            emitter_label: "Floor",
+          },
+        },
+      }
+    );
+    const emitter = layout.nodes.find(
+      (node) => node.kind === "emitter" && node.title === "Floor"
+    );
+    assert.ok(emitter, "the emitter carries the label the config asked for");
+  });
+});

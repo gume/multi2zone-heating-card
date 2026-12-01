@@ -1625,7 +1625,7 @@ let X = class extends F {
       `;
     if (t.kind === "emitter") {
       const e = t.x + 8, i = t.y + 8, s = t.h - 16, r = t.on && t.fill ? t.fill : Nt;
-      return t.title === "floor" ? m`
+      return (t.title ?? "").toLowerCase() === "floor" ? m`
           <path
             d=${this._spiral(t.x + 14, t.y + t.h / 2)}
             fill="none"
