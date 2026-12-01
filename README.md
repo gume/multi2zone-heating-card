@@ -1,15 +1,13 @@
 # Multi2Zone Heating Card
 
-Lovelace card for the
+Lovelace cards for the
 [Multi2Zone Heating](https://github.com/gume/multi2zone-heating) integration.
+One bundle registers two cards:
 
-It shows:
-
-- the system state and boiler state,
-- managed circuits and read-only external circuits,
-- every room with demand, heating, gate, inhibition and parity state,
-- room enable and inhibition switches,
-- keep-alive status.
+| Card | What it shows |
+| --- | --- |
+| `custom:multi2zone-heating-card` | system state, boiler, managed and external circuits, every room with demand, heating, gate, inhibition and parity state, room switches, keep-alive |
+| `custom:multi2zone-heating-diagram` | hydraulic schematic: heat source, supply/return manifolds, one column per circuit with its pump (and the mixer of an external circuit), emitters, rooms with live temperatures, animated flow, hover bubbles |
 
 ## Installation
 
@@ -32,7 +30,10 @@ resources:
     type: module
 ```
 
-## Configuration
+`/local` is served with a 31-day cache; bump `?v=` on the resource URL after
+replacing the bundle.
+
+## The list card
 
 ```yaml
 type: custom:multi2zone-heating-card
@@ -40,25 +41,142 @@ title: Heating
 # entry_id: <config entry id>   # optional when only one system exists
 ```
 
+## The diagram card
+
+```yaml
+type: custom:multi2zone-heating-diagram
+title: Heating system
+# entry_id: <config entry id>   # optional when only one system exists
+entity_prefix: "ThermoBench heatpumpsn_house "   # stripped from entity names
+
+outdoor:                     # first entity is the headline reading
+  - sensor.heatpumpsn_house_outside_temperature
+  - sensor.heatpumpsn_house_outside_mean_temperature
+
+heat_source:                 # the boiler / heat pump box
+  name: Heat pump
+  entities:
+    - sensor.heatpumpsn_controller_boiler_temperature
+    - sensor.heatpumpsn_house_boiler1_supply_temp
+    - binary_sensor.heatpumpsn_controller_heater_running
+
+circuits:
+  c1:                        # circuit id as configured in the integration
+    pump: binary_sensor.heatpumpsn_controller_pump_1_running
+    flow: sensor.heatpumpsn_house_pump1_flow
+  ext:                       # an external circuit: mixer instead of a loop switch
+    pump: binary_sensor.heatpumpsn_controller_floor_pump_running
+    flow: sensor.heatpumpsn_house_pump3_flow
+    mixer:
+      position: sensor.heatpumpsn_controller_mixer_position
+      temperature: sensor.heatpumpsn_controller_mixed_temperature
+      target: sensor.heatpumpsn_controller_mixer_target_position
+    rooms: [bathroom]        # rooms the system does not own but this loop feeds
+
+rooms:
+  living:
+    climate: climate.living  # current temperature, target, action
+    emitter: sensor.heatpumpsn_house_rad_living_mean_temp
+    emitter_label: radiator
+    entities:                # extra readings, shown in the bubble
+      - sensor.heatpumpsn_house_rad_living_heat_kw
+      - sensor.heatpumpsn_house_rad_living_return_temp
+  bathroom:                  # a room with no thermostat
+    name: Bathroom
+    temperature: sensor.heatpumpsn_house_bathroom_temperature
+    emitter: sensor.heatpumpsn_house_floor_bath_slab_temp
+    emitter_label: floor
+```
+
+### What comes from where
+
+The topology — circuits, external circuits, rooms, which room sits on which
+circuit, loop switches, demand and inhibition decisions — comes from the
+integration's websocket command `multi2zone_heating/system`. The readings come
+from the entities named above, read from Home Assistant state; the integration
+does not know which sensor measures what, so it cannot supply them.
+
+A room without `climate` uses `temperature`. A room that the system does not
+own (declared under `circuits.<id>.rooms`) has no request, demand or heating, so
+it draws no R/D/H badges.
+
+Every box carries the readings that fit — a room shows its temperature and
+setpoint, an emitter its mean temperature and output, a pump its flow, the mixer
+its position and mixed temperature. Everything else, plus the entity ids behind
+each value, is in the bubble that opens on hover. Clicking a box opens the
+more-info dialog for its main entity.
+
+Legend: `R` = heat request, `D` = demand, `H` = heating.
+
+### What moves, and what it is coloured by
+
+* A loop that carries water is drawn as a dashed line running from the supply
+  manifold, down the forward riser, through the emitter and back up the return
+  riser — the dash travels in the direction of the water. A loop with no flow is
+  a plain grey line.
+* The pump decides. It is what moves the water, so a running pump is also the
+  loop switch; there is no separate on/off box. The bubble of the pump carries
+  the switch and circuit facts, so nothing is lost.
+* The dash is coloured by the water temperature of that circuit, from blue at
+  20 °C through amber to red at 55 °C. The two thermometers of the pump set it.
+* A return reading hotter than the forward one is a sensor artefact — another
+  circuit heats the water at that point — so the display takes the back as the
+  forward. The bubble still shows the raw reading and marks it as ignored.
+* A running pump turns a ring of dashes around itself, the faster the more it
+  pumps.
+* An emitter in use is washed in the colour of its water and its border takes
+  it too; a radiator's fins are drawn in it. Floor heating gets a spiral, a
+  radiator its fins.
+* The mixer border draws how far the pulse mixer is open, clockwise from the
+  top, in the same water colour.
+* Emitters whose loop has no flow stay unpainted, so a stopped circuit is
+  visible at a glance instead of only in the bubble.
+
+The hover bubble places itself where it fits: below and right of the pointer by
+default, flipped up or left when the drawing has no room, so it never leaves the
+card and the page does not jump near the bottom. Motion is dropped for users who
+set `prefers-reduced-motion`.
+
+### Configuration the animation needs
+
+Nothing beyond the wiring above. `circuits.<id>.pump` (state `on`/`off`) and
+`flow_temp` / `return_temp` are what drive the animation, `flow` sets its speed
+(`L/min`), and `mixer.position` (percent or fraction) the mixer arc. Without a
+pump, a column falls back to the circuit's own `active` flag.
+
+
 ## Development
 
 ```bash
 npm install
 npm run build
 npm run typecheck
+npm test
 ```
 
 The built file is `dist/multi2zone-heating-card.js`.  It is committed because
 HACS installs the repository content directly.
 
-## Data source
+`src/diagram.ts` is the whole schematic layout as a pure function — payload,
+configuration and an entity lookup in, nodes/pipes/flows/labels out — so the
+geometry can be exercised without a browser. `waterColor()` lives there too, so
+the colour of the water is the same everywhere it appears.
 
-The card calls the integration websocket command
-`multi2zone_heating/system` and subscribes to
-`multi2zone_heating_updated` events.  It does not scrape entity names.
+That is what `npm test` does: `tsconfig.test.json` compiles the layout module to
+`build-test/` (git-ignored) and `tests/diagram.test.js` runs it with the Node
+test runner — no test framework, no browser. The suite is grouped by what it
+guards: the water colour ramp, the return-temperature clamp, the pump as the
+loop switch, the flow paths and their speed, the emitter wash, the mixer
+opening, the geometry staying inside the drawing, and the small formatting
+helpers. Add a case there whenever a layout rule changes; the fixtures in the
+file's top third are enough to describe a whole system.
 
 ## Status
 
-Working topology/room/circuit/boiler view with room toggles, per-gate state and
-a visual editor (title and optional system).  Browser rendering and a richer
-editor (system picker) are next.
+Both cards render and are installed in a live Home Assistant at version 0.3.0:
+the animated flow, the pump ring, the emitter wash, the mixer arc, the spiral and
+the bubble's flipping were checked against the ThermoBench stack. The layout
+rules are covered by 34 tests (`npm test`); the drawing itself — animation
+timing, colours on screen, bubble placement — still needs eyes or a screenshot.
+The list card's visual editor only edits the title and the system; the diagram's
+sensor wiring is YAML-only.

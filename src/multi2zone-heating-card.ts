@@ -1,6 +1,8 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
+import "./multi2zone-heating-diagram-card";
+
 import type {
   CardConfig,
   CircuitPayload,
@@ -625,7 +627,7 @@ window.customCards.push({
 });
 
 console.info(
-  `%c MULTI2ZONE-HEATING-CARD %c 0.1.1 `,
+  `%c MULTI2ZONE-HEATING-CARD %c 0.2.2 `,
   "color: white; background: #2e7d32; font-weight: 700;",
   "color: #2e7d32; background: white; font-weight: 700;"
 );
