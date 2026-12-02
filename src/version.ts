@@ -7,4 +7,4 @@
  *
  * `tests/version.test.js` keeps it equal to `package.json`.
  */
-export const VERSION = "0.3.9";
+export const VERSION = "0.3.10";

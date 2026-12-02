@@ -6,6 +6,7 @@ export interface HassEntity {
 
 export interface HomeAssistant {
   states: Record<string, HassEntity>;
+  config?: { unit_system?: { temperature?: string } };
   callService(
     domain: string,
     service: string,
@@ -24,6 +25,8 @@ export interface CardConfig {
   type: string;
   entry_id?: string;
   title?: string;
+  /** per-room temperature sources, when the room has no thermostat of its own */
+  rooms?: Record<string, { climate?: string; temperature?: string }>;
 }
 
 export interface BoilerPayload {
@@ -63,6 +66,9 @@ export interface RoomPayload {
   id: string;
   name: string;
   circuit_id: string;
+  device_id?: string | null;
+  request_entity_id?: string | null;
+  request_kind?: string | null;
   enabled: boolean;
   state: string | null;
   request: boolean | null;
@@ -82,6 +88,7 @@ export interface CircuitPayload {
   id: string;
   name: string;
   mode: string;
+  device_id?: string | null;
   switch_entity_id: string | null;
   demand: boolean | null;
   desired_on: boolean | null;
@@ -97,6 +104,7 @@ export interface CircuitPayload {
 export interface ExternalCircuitPayload {
   id: string;
   name: string;
+  device_id?: string | null;
   on: boolean | null;
   available: boolean | null;
   state: string | null;
@@ -106,6 +114,7 @@ export interface ExternalCircuitPayload {
 export interface SystemPayload {
   entry_id: string;
   name: string;
+  device_id?: string | null;
   system_state: string | null;
   boiler: BoilerPayload | null;
   parity_reasons: string[];

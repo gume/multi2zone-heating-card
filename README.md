@@ -8,7 +8,7 @@ One bundle registers two cards:
 
 | Card | What it shows |
 | --- | --- |
-| `custom:multi2zone-heating-card` | system state, boiler, managed and external circuits, every room with demand, heating, gate, inhibition and parity state, room switches, keep-alive |
+| `custom:multi2zone-heating-card` | system state, boiler, managed and external circuits, every room with its temperature and setpoint, demand, heating, gate, inhibition and parity state, room switches, keep-alive |
 | `custom:multi2zone-heating-diagram` | hydraulic schematic: heat source, supply/return manifolds, one column per circuit with its pump (and the mixer of an external circuit), emitters, rooms with live temperatures, animated flow, hover bubbles |
 
 ## Installation
@@ -32,7 +32,7 @@ One bundle registers two cards:
    update with *The installed content has no dist/multi2zone-heating-card.js*.
 
    The console names the loaded version on every page load:
-   `MULTI2ZONE 0.3.8 multi2zone-heating-card, multi2zone-heating-diagram`.
+   `MULTI2ZONE 0.3.10 multi2zone-heating-card, multi2zone-heating-diagram`.
 
 ### Manual
 
@@ -54,7 +54,29 @@ replacing the bundle.
 type: custom:multi2zone-heating-card
 title: Heating
 # entry_id: <config entry id>   # optional when only one system exists
+
+rooms:                       # optional: where each room's temperature comes from
+  living:
+    climate: climate.living  # current temperature and setpoint
+  bathroom:                  # a room with no thermostat
+    temperature: sensor.bathroom_temperature
 ```
+
+Every room shows its temperature next to its name, and the thermostat's target
+as a `set …` chip. Nothing has to be configured for a room that asks for heat
+through a thermostat: the integration says which entity that is, and the card
+reads `current_temperature` from it. `rooms.<id>.climate` names a thermostat
+the integration does not know about, and `rooms.<id>.temperature` a plain
+thermometer — the same keys, and the same meaning, as the diagram card. The
+unit is the one the interface uses.
+
+The switch labelled `Enabled` is the room's enable, the one the integration
+calls *heating enabled*: it is not the heat request, and not a switch of the
+radiator. `Inhibit` is the inhibition output the thermostat reads.
+
+Clicking a room, a circuit or the card's title opens its device page in Home
+Assistant — the list of that room's, circuit's or system's entities. Clicking
+the switches inside a room does not navigate.
 
 ## The diagram card
 
@@ -176,7 +198,7 @@ pump, a column falls back to the circuit's own `active` flag.
 did not load: either the path does not match the installed layout, or the file is
 an old build, or the browser kept a cached copy. The bundle says which:
 
-- the browser console shows `MULTI2ZONE 0.3.3 multi2zone-heating-card,
+- the browser console shows `MULTI2ZONE 0.3.10 multi2zone-heating-card,
   multi2zone-heating-diagram` on every page load, and
 - `window.multi2zoneHeatingCard` holds the same version.
 
@@ -197,6 +219,10 @@ npm test
 The built file is `dist/multi2zone-heating-card.js`.  It is committed because
 HACS installs the repository content directly.
 
+`src/readings.ts` resolves what a room reads — its thermostat, then a configured
+thermometer — as a pure function over the payload and an entity lookup, for the
+same reason: the list card's rendering is otherwise only testable in a browser.
+
 `src/diagram.ts` is the whole schematic layout as a pure function — payload,
 configuration and an entity lookup in, nodes/pipes/flows/labels out — so the
 geometry can be exercised without a browser. `waterColor()` lives there too, so
@@ -216,7 +242,7 @@ file's top third are enough to describe a whole system.
 Both cards render and are installed in a live Home Assistant at version 0.3.0:
 the animated flow, the pump ring, the emitter wash, the mixer arc, the spiral and
 the bubble's flipping were checked against the ThermoBench stack. The layout
-rules are covered by 34 tests (`npm test`); the drawing itself — animation
+rules are covered by 64 tests (`npm test`); the drawing itself — animation
 timing, colours on screen, bubble placement — still needs eyes or a screenshot.
-The list card's visual editor only edits the title and the system; the diagram's
-sensor wiring is YAML-only.
+Each card's visual editor only edits the title and the system; the room
+temperature sources and the diagram's sensor wiring are YAML-only.

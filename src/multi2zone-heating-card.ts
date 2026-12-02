@@ -1,8 +1,10 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
+import type { EntityLookup, LiveEntity } from "./diagram";
 import { DIAGRAM_TYPE } from "./multi2zone-heating-diagram-card";
 import "./multi2zone-heating-diagram-card";
+import { roomReading } from "./readings";
 import { VERSION } from "./version";
 
 import type {
@@ -135,12 +137,29 @@ export class Multi2ZoneHeatingCard extends LitElement {
     }
     .room-head {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
     }
     .room-name {
       font-weight: 600;
+    }
+    .room-temp {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-right: auto;
+      color: var(--primary-text-color);
+    }
+    .linked {
+      cursor: pointer;
+    }
+    .room.linked:hover,
+    .circuit.linked:hover {
+      border-color: var(--primary-color);
+    }
+    .title.linked:hover {
+      text-decoration: underline;
     }
     .badges,
     .gates {
@@ -298,6 +317,47 @@ export class Multi2ZoneHeatingCard extends LitElement {
     return String(err);
   }
 
+  private _lookup: EntityLookup = (entityId) => {
+    const state = this._hass?.states[entityId];
+    if (!state) {
+      return undefined;
+    }
+    const unit = state.attributes?.unit_of_measurement;
+    const name = state.attributes?.friendly_name;
+    const live: LiveEntity = {
+      state: state.state,
+      unit: typeof unit === "string" ? unit : undefined,
+      name: typeof name === "string" ? name : undefined,
+      attributes: state.attributes,
+    };
+    return live;
+  };
+
+  private _temperatureUnit(): string {
+    return this._hass?.config?.unit_system?.temperature ?? "°C";
+  }
+
+  /** Open the device page of a room, a circuit or the system itself. */
+  private _openDevice(deviceId: string | null | undefined): void {
+    if (!deviceId) {
+      return;
+    }
+    // Home Assistant routes on the URL and listens for this event, which is
+    // what its own `navigate()` helper does.
+    history.pushState(null, "", `/config/devices/device/${deviceId}`);
+    window.dispatchEvent(
+      new CustomEvent("location-changed", { bubbles: true, composed: true })
+    );
+  }
+
+  private _activate(event: KeyboardEvent, deviceId: string | null | undefined): void {
+    if (event.key !== "Enter" && event.key !== " ") {
+      return;
+    }
+    event.preventDefault();
+    this._openDevice(deviceId);
+  }
+
   private _tone(state: string | null | undefined): string {
     switch (state) {
       case "heating":
@@ -351,7 +411,18 @@ export class Multi2ZoneHeatingCard extends LitElement {
       <ha-card>
         <div class="header">
           <div>
-            <div class="title">${this.config?.title ?? payload.name}</div>
+            <div
+              class="title ${payload.device_id ? "linked" : ""}"
+              role=${payload.device_id ? "link" : nothing}
+              tabindex=${payload.device_id ? 0 : nothing}
+              title=${payload.device_id
+                ? "Open the system in Home Assistant"
+                : nothing}
+              @click=${() => this._openDevice(payload.device_id)}
+              @keydown=${(event: KeyboardEvent) => this._activate(event, payload.device_id)}
+            >
+              ${this.config?.title ?? payload.name}
+            </div>
             <div class="subtitle">
               ${payload.rooms.length} rooms · ${payload.circuits.length} managed
               circuits · ${payload.external_circuits.length} external
@@ -408,7 +479,14 @@ export class Multi2ZoneHeatingCard extends LitElement {
 
   private _renderCircuit(circuit: CircuitPayload) {
     return html`
-      <div class="circuit">
+      <div
+        class="circuit ${circuit.device_id ? "linked" : ""}"
+        role=${circuit.device_id ? "link" : nothing}
+        tabindex=${circuit.device_id ? 0 : nothing}
+        title=${circuit.device_id ? "Open the circuit in Home Assistant" : nothing}
+        @click=${() => this._openDevice(circuit.device_id)}
+        @keydown=${(event: KeyboardEvent) => this._activate(event, circuit.device_id)}
+      >
         <div class="circuit-name">
           <span>${circuit.name}</span>
           ${this._chip(circuit.state ?? "unknown", this._tone(circuit.state))}
@@ -429,7 +507,14 @@ export class Multi2ZoneHeatingCard extends LitElement {
 
   private _renderExternalCircuit(circuit: ExternalCircuitPayload) {
     return html`
-      <div class="circuit external">
+      <div
+        class="circuit external ${circuit.device_id ? "linked" : ""}"
+        role=${circuit.device_id ? "link" : nothing}
+        tabindex=${circuit.device_id ? 0 : nothing}
+        title=${circuit.device_id ? "Open the circuit in Home Assistant" : nothing}
+        @click=${() => this._openDevice(circuit.device_id)}
+        @keydown=${(event: KeyboardEvent) => this._activate(event, circuit.device_id)}
+      >
         <div class="circuit-name">
           <span>${circuit.name}</span>
           ${this._chip(circuit.on ? "on" : "off", circuit.on ? "active" : "idle")}
@@ -455,15 +540,34 @@ export class Multi2ZoneHeatingCard extends LitElement {
   }
 
   private _renderRoom(room: RoomPayload) {
+    const reading = roomReading(
+      room,
+      this.config?.rooms?.[room.id],
+      this._lookup,
+      this._temperatureUnit()
+    );
     return html`
-      <div class="room ${room.state ?? ""}">
+      <div
+        class="room ${room.state ?? ""} ${room.device_id ? "linked" : ""}"
+        role=${room.device_id ? "link" : nothing}
+        tabindex=${room.device_id ? 0 : nothing}
+        title=${room.device_id ? "Open the room in Home Assistant" : nothing}
+        @click=${() => this._openDevice(room.device_id)}
+        @keydown=${(event: KeyboardEvent) => this._activate(event, room.device_id)}
+      >
         <div class="room-head">
           <span class="room-name">${room.name}</span>
+          ${reading.temperature
+            ? html`<span class="room-temp">${reading.temperature}</span>`
+            : nothing}
           ${this._chip(room.state ?? "unknown", this._tone(room.state))}
         </div>
         <div class="badges">
           ${this._chip(`demand ${this._onOff(room.demand)}`, room.demand ? "active" : "idle")}
           ${this._chip(`heat ${this._onOff(room.heating)}`, room.heating ? "active" : "idle")}
+          ${reading.setpoint
+            ? this._chip(`set ${reading.setpoint}`, "idle")
+            : nothing}
           ${room.gates.length > 1
             ? nothing
             : this._chip(
@@ -475,9 +579,9 @@ export class Multi2ZoneHeatingCard extends LitElement {
           ${room.gate_fault ? this._chip("gate fault", "warn") : nothing}
         </div>
         ${this._renderGates(room)}
-        <div class="controls">
+        <div class="controls" @click=${(event: Event) => event.stopPropagation()}>
           <label>
-            Heating
+            Enabled
             <ha-switch
               .checked=${room.enabled}
               @change=${(event: Event) => this._toggle(room.entities.heating, event)}
