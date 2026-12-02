@@ -17,20 +17,20 @@ One bundle registers two cards:
    in HACS (category: Dashboard).
 2. Install **Multi2Zone Heating Card**.
 3. Keep the resource URL HACS creates, and add it only if HACS does not. Both
-   forms resolve, because the repository ships a one-line shim at its root:
+   of these load the same bundle:
 
    ```
    /hacsfiles/multi2zone-heating-card/multi2zone-heating-card.js
    /hacsfiles/multi2zone-heating-card/dist/multi2zone-heating-card.js
    ```
 
-   Depending on the HACS version the installed tree may be flattened (bundle at
-   the root) or kept (`dist/`). If the URL does not match the layout, the request
-   404s and Home Assistant reports "Custom element doesn't exist" for both cards.
+   `hacs.json` declares the root file, and `npm run build` writes the bundle
+   there as well as into `dist/`, so an install keeps working whichever layout
+   HACS chose. Without that, an install that flattens the tree fails its own
+   update with *The installed content has no dist/multi2zone-heating-card.js*.
 
-   To see which one your install has, open each URL in a browser tab: the one
-   that loads is the one to use. The console also names the loaded version:
-   `MULTI2ZONE 0.3.7 multi2zone-heating-card, multi2zone-heating-diagram`.
+   The console names the loaded version on every page load:
+   `MULTI2ZONE 0.3.8 multi2zone-heating-card, multi2zone-heating-diagram`.
 
 ### Manual
 

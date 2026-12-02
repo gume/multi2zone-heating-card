@@ -1,6 +1,6 @@
 {
   "name": "Multi2Zone Heating Card",
   "render_readme": true,
-  "filename": "dist/multi2zone-heating-card.js",
-  "content_in_root": false
+  "filename": "multi2zone-heating-card.js",
+  "content_in_root": true
 }

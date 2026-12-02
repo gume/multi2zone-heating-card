@@ -19,3 +19,16 @@ test("the bundle version is the package version", () => {
   assert.ok(match, "src/version.ts declares a VERSION");
   assert.equal(match[1], pkg.version);
 });
+
+test("the root copy is the built bundle", () => {
+  const dist = fs.readFileSync(
+    path.join(root, "..", "dist", "multi2zone-heating-card.js")
+  );
+  const rootCopy = fs.readFileSync(
+    path.join(root, "..", "multi2zone-heating-card.js")
+  );
+  assert.ok(
+    rootCopy.equals(dist),
+    "multi2zone-heating-card.js at the root must be a copy of dist/ (npm run build does it)"
+  );
+});
