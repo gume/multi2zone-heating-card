@@ -284,8 +284,8 @@ nt.elementStyles = [], nt.shadowRootOptions = { mode: "open" }, nt[yt("elementPr
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const xt = globalThis, Le = (t) => t, Wt = xt.trustedTypes, De = Wt ? Wt.createPolicy("lit-html", { createHTML: (t) => t }) : void 0, ni = "$lit$", j = `lit$${Math.random().toFixed(9).slice(2)}$`, oi = "?" + j, Pi = `<${oi}>`, X = document, bt = () => X.createComment(""), wt = (t) => t === null || typeof t != "object" && typeof t != "function", ye = Array.isArray, Ti = (t) => ye(t) || typeof (t == null ? void 0 : t[Symbol.iterator]) == "function", ae = `[ 	
-\f\r]`, vt = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, Be = /-->/g, je = />/g, q = RegExp(`>|${ae}(?:([^\\s"'>=/]+)(${ae}*=${ae}*(?:[^ 	
+const xt = globalThis, Le = (t) => t, Wt = xt.trustedTypes, De = Wt ? Wt.createPolicy("lit-html", { createHTML: (t) => t }) : void 0, ni = "$lit$", B = `lit$${Math.random().toFixed(9).slice(2)}$`, oi = "?" + B, Pi = `<${oi}>`, X = document, bt = () => X.createComment(""), wt = (t) => t === null || typeof t != "object" && typeof t != "function", ye = Array.isArray, Ti = (t) => ye(t) || typeof (t == null ? void 0 : t[Symbol.iterator]) == "function", ae = `[ 	
+\f\r]`, vt = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, je = /-->/g, Be = />/g, q = RegExp(`>|${ae}(?:([^\\s"'>=/]+)(${ae}*=${ae}*(?:[^ 	
 \f\r"'\`<>=]|("|')|))|$)`, "g"), Fe = /'/g, We = /"/g, ai = /^(?:script|style|textarea|title)$/i, li = (t) => (e, ...i) => ({ _$litType$: t, strings: e, values: i }), y = li(1), v = li(2), at = Symbol.for("lit-noChange"), p = Symbol.for("lit-nothing"), Ye = /* @__PURE__ */ new WeakMap(), V = X.createTreeWalker(X, 129);
 function ci(t, e) {
   if (!ye(t) || !t.hasOwnProperty("raw")) throw Error("invalid template strings array");
@@ -297,9 +297,9 @@ const zi = (t, e) => {
   for (let l = 0; l < i; l++) {
     const c = t[l];
     let u, $, f = -1, A = 0;
-    for (; A < c.length && (o.lastIndex = A, $ = o.exec(c), $ !== null); ) A = o.lastIndex, o === vt ? $[1] === "!--" ? o = Be : $[1] !== void 0 ? o = je : $[2] !== void 0 ? (ai.test($[2]) && (r = RegExp("</" + $[2], "g")), o = q) : $[3] !== void 0 && (o = q) : o === q ? $[0] === ">" ? (o = r ?? vt, f = -1) : $[1] === void 0 ? f = -2 : (f = o.lastIndex - $[2].length, u = $[1], o = $[3] === void 0 ? q : $[3] === '"' ? We : Fe) : o === We || o === Fe ? o = q : o === Be || o === je ? o = vt : (o = q, r = void 0);
+    for (; A < c.length && (o.lastIndex = A, $ = o.exec(c), $ !== null); ) A = o.lastIndex, o === vt ? $[1] === "!--" ? o = je : $[1] !== void 0 ? o = Be : $[2] !== void 0 ? (ai.test($[2]) && (r = RegExp("</" + $[2], "g")), o = q) : $[3] !== void 0 && (o = q) : o === q ? $[0] === ">" ? (o = r ?? vt, f = -1) : $[1] === void 0 ? f = -2 : (f = o.lastIndex - $[2].length, u = $[1], o = $[3] === void 0 ? q : $[3] === '"' ? We : Fe) : o === We || o === Fe ? o = q : o === je || o === Be ? o = vt : (o = q, r = void 0);
     const O = o === q && t[l + 1].startsWith("/>") ? " " : "";
-    n += o === vt ? c + Pi : f >= 0 ? (s.push(u), c.slice(0, f) + ni + c.slice(f) + j + O) : c + j + (f === -2 ? l : O);
+    n += o === vt ? c + Pi : f >= 0 ? (s.push(u), c.slice(0, f) + ni + c.slice(f) + B + O) : c + B + (f === -2 ? l : O);
   }
   return [ci(t, n + (t[i] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), s];
 };
@@ -316,11 +316,11 @@ class Et {
     for (; (r = V.nextNode()) !== null && c.length < l; ) {
       if (r.nodeType === 1) {
         if (r.hasAttributes()) for (const f of r.getAttributeNames()) if (f.endsWith(ni)) {
-          const A = $[o++], O = r.getAttribute(f).split(j), z = /([.?@])?(.*)/.exec(A);
+          const A = $[o++], O = r.getAttribute(f).split(B), z = /([.?@])?(.*)/.exec(A);
           c.push({ type: 1, index: n, name: z[2], strings: O, ctor: z[1] === "." ? Ri : z[1] === "?" ? Hi : z[1] === "@" ? Ni : Zt }), r.removeAttribute(f);
-        } else f.startsWith(j) && (c.push({ type: 6, index: n }), r.removeAttribute(f));
+        } else f.startsWith(B) && (c.push({ type: 6, index: n }), r.removeAttribute(f));
         if (ai.test(r.tagName)) {
-          const f = r.textContent.split(j), A = f.length - 1;
+          const f = r.textContent.split(B), A = f.length - 1;
           if (A > 0) {
             r.textContent = Wt ? Wt.emptyScript : "";
             for (let O = 0; O < A; O++) r.append(f[O], bt()), V.nextNode(), c.push({ type: 2, index: ++n });
@@ -330,7 +330,7 @@ class Et {
       } else if (r.nodeType === 8) if (r.data === oi) c.push({ type: 2, index: n });
       else {
         let f = -1;
-        for (; (f = r.data.indexOf(j, f + 1)) !== -1; ) c.push({ type: 7, index: n }), f += j.length - 1;
+        for (; (f = r.data.indexOf(B, f + 1)) !== -1; ) c.push({ type: 7, index: n }), f += B.length - 1;
       }
       n++;
     }
@@ -566,7 +566,7 @@ const Vt = (t) => (e, i) => {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Di = { attribute: !0, type: String, converter: Ft, reflect: !1, hasChanged: ge }, Bi = (t = Di, e, i) => {
+const Di = { attribute: !0, type: String, converter: Ft, reflect: !1, hasChanged: ge }, ji = (t = Di, e, i) => {
   const { kind: s, metadata: r } = i;
   let n = globalThis.litPropertyMetadata.get(r);
   if (n === void 0 && globalThis.litPropertyMetadata.set(r, n = /* @__PURE__ */ new Map()), s === "setter" && ((t = Object.create(t)).wrapped = !0), n.set(i.name, t), s === "accessor") {
@@ -588,7 +588,7 @@ const Di = { attribute: !0, type: String, converter: Ft, reflect: !1, hasChanged
   throw Error("Unsupported decorator location: " + s);
 };
 function J(t) {
-  return (e, i) => typeof i == "object" ? Bi(t, e, i) : ((s, r, n) => {
+  return (e, i) => typeof i == "object" ? ji(t, e, i) : ((s, r, n) => {
     const o = r.hasOwnProperty(n);
     return r.constructor.createProperty(n, s), o ? Object.getOwnPropertyDescriptor(r, n) : void 0;
   })(t, e, i);
@@ -601,7 +601,7 @@ function J(t) {
 function St(t) {
   return J({ ...t, state: !0, attribute: !1 });
 }
-const D = 26, he = 320, qe = 170, Ze = 64, de = 18, Ve = 120, ji = 64, B = 112, Z = 120, Fi = 30, Wi = 44, pe = 96, Ge = 48, Yi = 176, qi = 196, Zi = 112, Xe = 64, Vi = 138, Gi = 198, It = 260, ue = 80, Xi = 34;
+const D = 26, he = 320, qe = 170, Ze = 64, de = 18, Ve = 120, Bi = 64, j = 112, Z = 120, Fi = 30, Wi = 44, pe = 96, Ge = 48, Yi = 176, qi = 196, Zi = 112, Xe = 64, Vi = 138, Gi = 198, It = 260, ue = 80, Xi = 34;
 function Ke(t) {
   return t.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 }
@@ -712,10 +712,10 @@ function hi(t, e, i) {
   }
   return `rgb(${r[1].join(", ")})`;
 }
-function Bt(t) {
+function jt(t) {
   return hi(Ki, t, 40);
 }
-function jt(t) {
+function Bt(t) {
   return hi(Ji, t, 40);
 }
 function xe(t, e, i) {
@@ -822,8 +822,8 @@ function is(t, e, i) {
     });
   const $i = Math.max(1, Mt.length), dt = D * 2 + $i * he, M = dt / 2, Gt = {
     points: [
-      [D, B],
-      [dt - D, B]
+      [D, j],
+      [dt - D, j]
     ],
     kind: "supply",
     live: !1,
@@ -868,11 +868,11 @@ function is(t, e, i) {
         e.entity_prefix ?? ""
       )
     });
-    const w = de + Ze, N = (pt ?? []).map((g) => i(g)).filter((g) => (g == null ? void 0 : g.unit) === "°C").map((g) => gt(g)).find((g) => g !== void 0), U = Bt(N), zt = jt(N);
+    const w = de + Ze, N = (pt ?? []).map((g) => i(g)).filter((g) => (g == null ? void 0 : g.unit) === "°C").map((g) => gt(g)).find((g) => g !== void 0), U = jt(N), zt = Bt(N);
     r.push({
       points: [
         [M - 46, w],
-        [M - 46, B]
+        [M - 46, j]
       ],
       kind: "supply",
       live: !!k.active,
@@ -891,7 +891,7 @@ function is(t, e, i) {
       key: "boiler-supply",
       points: [
         [M - 46, w],
-        [M - 46, B]
+        [M - 46, j]
       ],
       color: U,
       duration: 1.6
@@ -920,7 +920,7 @@ function is(t, e, i) {
       x: dt - D - Ve,
       y: de,
       w: Ve,
-      h: ji,
+      h: Bi,
       title: "Outside",
       value: C(a),
       tone: "idle",
@@ -939,7 +939,7 @@ function is(t, e, i) {
       live: S
     }), o.push({
       x: b + 6,
-      y: B - 12,
+      y: j - 12,
       text: `${a.name}${a.external ? " · external" : ""}`,
       size: 10,
       anchor: "start",
@@ -952,10 +952,10 @@ function is(t, e, i) {
     for (const x of a.externalRoomIds)
       et.some((rt) => rt.key === x) || et.push({ room: void 0, key: x });
     Qt = Math.max(Qt, et.length);
-    const Se = et.length > 0 ? It + (et.length - 1) * ue + Xe / 2 : It, it = g.pump, ut = it ? i(it) : void 0, ee = (ut == null ? void 0 : ut.state) === "on", Oe = g.flow ? i(g.flow) : void 0, Me = g.flow ? C(Oe) : void 0, Ut = g.flow_temp ? i(g.flow_temp) : void 0, Rt = g.return_temp ? i(g.return_temp) : void 0, R = gt(Ut), ft = gt(Rt), vi = R !== void 0 && ft !== void 0 && ft > R, I = R !== void 0 && ft !== void 0 ? Math.min(R, ft) : R ?? ft, ie = I === void 0 ? C(Rt) : `${I.toFixed(1)} °C`, Pe = Ut ? `${C(Ut)}${I === void 0 ? "" : ` → ${ie}`}` : Rt ? `→ ${ie}` : void 0, mt = it ? ee : S, st = Bt(R ?? I), se = jt(I), re = gt(Oe), Te = re !== void 0 && re > 0 ? Math.min(2.6, Math.max(1, 12 / re)) : 2.2;
+    const Se = et.length > 0 ? It + (et.length - 1) * ue + Xe / 2 : It, it = g.pump, ut = it ? i(it) : void 0, ee = (ut == null ? void 0 : ut.state) === "on", Oe = g.flow ? i(g.flow) : void 0, Me = g.flow ? C(Oe) : void 0, Ut = g.flow_temp ? i(g.flow_temp) : void 0, Rt = g.return_temp ? i(g.return_temp) : void 0, R = gt(Ut), ft = gt(Rt), vi = R !== void 0 && ft !== void 0 && ft > R, I = R !== void 0 && ft !== void 0 ? Math.min(R, ft) : R ?? ft, ie = I === void 0 ? C(Rt) : `${I.toFixed(1)} °C`, Pe = Ut ? `${C(Ut)}${I === void 0 ? "" : ` → ${ie}`}` : Rt ? `→ ${ie}` : void 0, mt = it ? ee : S, st = jt(R ?? I), se = Bt(I), re = gt(Oe), Te = re !== void 0 && re > 0 ? Math.min(2.6, Math.max(1, 12 / re)) : 2.2;
     r.push({
       points: [
-        [w, B],
+        [w, j],
         [w, Se]
       ],
       kind: "supply",
@@ -1092,8 +1092,8 @@ function is(t, e, i) {
         n.push({
           key: `${a.id}-flow-${x.key}`,
           points: [
-            [ne, B],
-            [w, B],
+            [ne, j],
+            [w, j],
             [w, L],
             [N, L]
           ],
@@ -1209,7 +1209,7 @@ function is(t, e, i) {
     });
   });
   const Tt = be || !!((Ce = t.boiler) != null && Ce.active);
-  Gt.live = Tt, Xt.live = Tt, Gt.color = Tt ? Bt(Kt) : void 0, Xt.color = Tt ? jt(Jt) : void 0;
+  Gt.live = Tt, Xt.live = Tt, Gt.color = Tt ? jt(Kt) : void 0, Xt.color = Tt ? Bt(Jt) : void 0;
   const we = It + Qt * ue + D, te = [], Ee = /* @__PURE__ */ new Set([
     ...(t.circuits ?? []).map((a) => a.id),
     ...(t.external_circuits ?? []).map((a) => a.id)
@@ -1377,12 +1377,12 @@ let K = class extends W {
     const t = this._payload, e = is(t, this.config, this._lookup), i = t.boiler;
     if (e.warnings.length && !this._warned) {
       this._warned = !0;
-      for (const s of e.warnings)
-        console.warn(`multi2zone-heating-diagram: ${s}`);
-      console.info("multi2zone-heating-diagram: the system reports", {
-        circuits: t.circuits.map((s) => `${s.id} (${s.name})`),
-        rooms: t.rooms.map((s) => `${s.id} (${s.name})`)
-      });
+      for (const r of e.warnings)
+        console.warn(`multi2zone-heating-diagram: ${r}`);
+      const s = (r) => r.map((n) => `${n.id} (${n.name})`).join(", ") || "none";
+      console.info(
+        "multi2zone-heating-diagram: system reports circuits " + s(t.circuits) + (t.external_circuits.length ? ` · external ${s(t.external_circuits)}` : "") + " · rooms " + s(t.rooms)
+      );
     }
     return y`
       <ha-card>
@@ -1494,7 +1494,7 @@ let K = class extends W {
     const e = t.legendY, i = (o, l) => [18, 26, 34, 42, 50].map((c, u) => ({
       x: o + u * 9,
       color: l(c)
-    })), s = i(112, Bt), r = i(210, jt), n = (o) => o.map(
+    })), s = i(112, jt), r = i(210, Bt), n = (o) => o.map(
       (l) => v`
           <line
             x1=${l.x}
@@ -2111,7 +2111,7 @@ function as() {
   });
 }
 as();
-const ui = "0.3.5";
+const ui = "0.3.6";
 var ls = Object.defineProperty, cs = Object.getOwnPropertyDescriptor, Q = (t, e, i, s) => {
   for (var r = s > 1 ? void 0 : s ? cs(e, i) : e, n = t.length - 1, o; n >= 0; n--)
     (o = t[n]) && (r = (s ? o(e, i, r) : o(r)) || r);

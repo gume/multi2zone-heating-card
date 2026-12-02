@@ -432,10 +432,19 @@ export class Multi2ZoneHeatingDiagram extends LitElement {
       for (const warning of layout.warnings) {
         console.warn(`multi2zone-heating-diagram: ${warning}`);
       }
-      console.info("multi2zone-heating-diagram: the system reports", {
-        circuits: payload.circuits.map((circuit) => `${circuit.id} (${circuit.name})`),
-        rooms: payload.rooms.map((room) => `${room.id} (${room.name})`),
-      });
+      // One line, so it can be copied out of the console without expanding
+      // anything: an object here would have to be opened by hand.
+      const ids = (entries: { id: string; name: string }[]): string =>
+        entries.map((entry) => `${entry.id} (${entry.name})`).join(", ") || "none";
+      console.info(
+        "multi2zone-heating-diagram: system reports circuits " +
+          ids(payload.circuits) +
+          (payload.external_circuits.length
+            ? ` · external ${ids(payload.external_circuits)}`
+            : "") +
+          " · rooms " +
+          ids(payload.rooms)
+      );
     }
 
     return html`
