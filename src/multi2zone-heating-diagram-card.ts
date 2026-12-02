@@ -549,6 +549,7 @@ export class Multi2ZoneHeatingDiagram extends LitElement {
             font-size=${label.size ?? 11}
             text-anchor=${label.anchor ?? "middle"}
             font-weight=${label.bold ? "600" : "normal"}
+            fill=${label.color ?? nothing}
             class=${label.live ? "" : "muted"}
           >
             ${label.text.toUpperCase()}

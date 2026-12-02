@@ -119,6 +119,16 @@ its position and mixed temperature. Everything else, plus the entity ids behind
 each value, is in the bubble that opens on hover. Clicking a box opens the
 more-info dialog for its main entity.
 
+The forward and return temperatures of a circuit are printed next to their
+risers, in the colour of that water, so a loop that is doing nothing is visible
+without hovering. A return above its forward is marked `(ignored)`, since another
+circuit has heated the water at that point.
+
+A room with no `emitter:` sensor draws the water arriving from its circuit in the
+emitter box instead of a dash, and the bubble says `forward (no emitter sensor)`.
+The glyph follows `emitter_label`: `floor` draws a spiral, anything else draws
+radiator fins, and the comparison ignores case.
+
 Legend: `R` = heat request, `D` = demand, `H` = heating.
 
 ### What moves, and what it is coloured by

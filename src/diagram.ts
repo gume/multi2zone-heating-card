@@ -100,6 +100,8 @@ export interface DiagramLabel {
   anchor?: "start" | "middle" | "end";
   live?: boolean;
   bold?: boolean;
+  /** the colour of the reading, when it belongs to the water */
+  color?: string;
 }
 
 export interface DiagramColumn {
@@ -853,6 +855,36 @@ export function buildDiagram(
       }
     }
 
+    // The forward and return readings sit on their risers: a pair of numbers in
+    // a hover bubble is not a diagram, and these two are what says whether the
+    // loop is doing anything.
+    const readingY = 168;
+    if (flowTempLive) {
+      labels.push({
+        x: fx + 8,
+        y: readingY,
+        text: formatEntity(flowTempLive),
+        size: 11,
+        anchor: "start",
+        color: flowTemp !== undefined ? supplyColor(flowTemp) : undefined,
+        bold: true,
+      });
+    }
+    if (returnTempLive) {
+      labels.push({
+        x: rx + 8,
+        y: readingY,
+        text:
+          returnTemp !== undefined && flowTemp !== undefined && returnTemp > flowTemp
+            ? `${formatEntity(returnTempLive)} (ignored)`
+            : formatEntity(returnTempLive),
+        size: 11,
+        anchor: "start",
+        color: backTemp !== undefined ? returnColor(backTemp) : undefined,
+        bold: true,
+      });
+    }
+
     const switchEntityId = column.external
       ? undefined
       : cfg.switch ?? circuit?.switch_entity_id ?? undefined;
@@ -1040,7 +1072,14 @@ export function buildDiagram(
         w: EMIT_W,
         h: EMIT_H,
         title: cfgRoom?.emitter_label ?? (column.external ? "floor" : "radiator"),
-        value: cfgRoom?.emitter ? formatEntity(emitterLive) : undefined,
+        // With no emitter sensor of its own, the reading that matters is the
+        // water arriving from its loop: a floor slab has nothing to measure
+        // anyway, and a dash tells nobody anything.
+        value: cfgRoom?.emitter
+          ? formatEntity(emitterLive)
+          : flowTempLive
+            ? formatEntity(flowTempLive)
+            : undefined,
         sub: powerFact(cfgRoom?.entities, lookup),
         tone: flowing ? "on" : "idle",
         on: flowing,
@@ -1052,6 +1091,15 @@ export function buildDiagram(
             facts: [
               { label: "circuit", value: column.name },
               { label: "output", value: powerFact(cfgRoom?.entities, lookup) ?? "—" },
+              ...(cfgRoom?.emitter
+                ? []
+                : [
+                    {
+                      label: "forward (no emitter sensor)",
+                      value: formatEntity(flowTempLive),
+                      note: cfg.flow_temp,
+                    },
+                  ]),
               ...(cfgRoom?.emitter
                 ? [
                     {

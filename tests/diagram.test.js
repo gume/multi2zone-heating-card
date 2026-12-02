@@ -652,3 +652,66 @@ describe("configuration matching", () => {
     assert.deepEqual(layout.warnings, []);
   });
 });
+
+// ---- readings on the drawing -------------------------------------------------
+
+describe("pipe readings", () => {
+  const withTemps = (states = {}) =>
+    layoutWith({ "sensor.flow_temp": { state: "38.5", unit: "°C" }, "sensor.return_temp": { state: "31.2", unit: "°C" }, ...states });
+
+  test("the forward and return go on the risers, not only in the bubble", () => {
+    const layout = withTemps();
+    const texts = layout.labels.map((label) => label.text);
+
+    assert.ok(texts.includes("38.5 °C"), `expected the forward reading, got ${texts}`);
+    assert.ok(texts.includes("31.2 °C"), `expected the return reading, got ${texts}`);
+
+    const forward = layout.labels.find((label) => label.text === "38.5 °C");
+    const back = layout.labels.find((label) => label.text === "31.2 °C");
+    assert.match(forward.color, /^rgb\(/);
+    assert.match(back.color, /^rgb\(/);
+    assert.notEqual(forward.color, back.color);
+  });
+
+  test("a return above the forward is marked as ignored", () => {
+    const layout = withTemps({
+      "sensor.flow_temp": { state: "30", unit: "°C" },
+      "sensor.return_temp": { state: "34", unit: "°C" },
+    });
+    const texts = layout.labels.map((label) => label.text);
+    assert.ok(texts.some((text) => text.includes("34.0 °C") && text.includes("ignored")));
+  });
+
+  test("no reading, no label", () => {
+    const layout = buildDiagram(payload(), { type: "custom:multi2zone-heating-diagram" }, lookupFrom(LIVE));
+    assert.deepEqual(
+      layout.labels.filter((label) => label.text.includes("°C")),
+      []
+    );
+  });
+
+  test("an emitter with no sensor shows the water it receives", () => {
+    const layout = withTemps();
+    const emitter = layout.nodes.find((node) => node.kind === "emitter");
+    assert.equal(emitter.value, "38.5 °C");
+    const facts = emitter.groups.flatMap((group) => group.facts);
+    assert.ok(facts.some((fact) => fact.label.startsWith("forward")));
+  });
+
+  test("an emitter with its own sensor keeps it", () => {
+    const data = payload();
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      circuits: { c1: { flow_temp: "sensor.flow_temp", return_temp: "sensor.return_temp" } },
+      rooms: { living: { emitter: "sensor.slab", emitter_label: "floor" } },
+    };
+    const layout = buildDiagram(
+      data,
+      config,
+      lookupFrom({ ...LIVE, "sensor.slab": { state: "24.4", unit: "°C" }, "sensor.flow_temp": { state: "38.5", unit: "°C" } })
+    );
+    const emitter = layout.nodes.find((node) => node.kind === "emitter");
+    assert.equal(emitter.value, "24.4 °C");
+    assert.equal(emitter.title, "floor");
+  });
+});
