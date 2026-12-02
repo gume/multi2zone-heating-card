@@ -585,3 +585,70 @@ describe("rooms declared on a circuit", () => {
     assert.ok(emitter, "the emitter carries the label the config asked for");
   });
 });
+
+// ---- matching the configuration to the system --------------------------------
+
+describe("configuration matching", () => {
+  const roomPayload = (overrides = {}) =>
+    room({ id: "lab", name: "Bottom floor", circuit_id: "c1", ...overrides });
+
+  const floorLive = {
+    "climate.thermostat_floor": {
+      state: "heat",
+      attributes: { current_temperature: 19.5, temperature: 21 },
+    },
+    "sensor.lab": { state: "19.4", unit: "°C" },
+  };
+
+  test("matches a room by its name when the id differs", () => {
+    const data = payload({
+      rooms: [roomPayload()],
+      circuits: [circuit({ id: "c1" })],
+    });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      rooms: {
+        bf_floor: { name: "Bottom floor", climate: "climate.thermostat_floor" },
+      },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom({ ...LIVE, ...floorLive }));
+    const node = layout.nodes.find((entry) => entry.kind === "room");
+
+    assert.equal(node.value, "19.5 °C");
+    assert.deepEqual(layout.warnings, []);
+  });
+
+  test("warns about a circuit id the system does not report", () => {
+    const data = payload({ circuits: [circuit({ id: "c1", name: "Loop 1" })] });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      circuits: { bf: { pump: "binary_sensor.pump1" } },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom(LIVE));
+    assert.equal(layout.warnings.length, 1);
+    assert.match(layout.warnings[0], /circuits\.bf/);
+    assert.match(layout.warnings[0], /c1/);
+  });
+
+  test("warns about a room block that matches nothing", () => {
+    const data = payload({
+      rooms: [roomPayload()],
+      circuits: [circuit({ id: "c1" })],
+    });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      rooms: { tf_aa: { name: "AA room", climate: "climate.aa" } },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom(LIVE));
+    assert.equal(layout.warnings.length, 1);
+    assert.match(layout.warnings[0], /rooms\.tf_aa/);
+  });
+
+  test("stays silent when every block lines up", () => {
+    const layout = layoutWith();
+    assert.deepEqual(layout.warnings, []);
+  });
+});

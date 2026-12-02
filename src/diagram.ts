@@ -119,6 +119,8 @@ export interface DiagramLayout {
   labels: DiagramLabel[];
   columns: DiagramColumn[];
   legendY: number;
+  /** configuration that matches nothing in the payload, and why */
+  warnings: string[];
 }
 
 // ---- card configuration -------------------------------------------------------
@@ -505,8 +507,34 @@ export function buildDiagram(
   const columns: DiagramColumn[] = [];
 
   const circuitConfig = (id: string): CircuitConfig => config.circuits?.[id] ?? {};
-  const roomConfig = (id: string): RoomDiagramConfig | undefined =>
-    config.rooms?.[id];
+
+  // A room is matched by id, then by the name the system gives it.  Room ids are
+  // the integration's, and users write YAML against the room *names* they see -
+  // so matching by name turns a silent column of dashes into the intended wiring.
+  const normalise = (value: string): string =>
+    value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const roomConfigs = config.rooms ?? {};
+  const roomConfigByName = new Map<string, RoomDiagramConfig>();
+  for (const [key, entry] of Object.entries(roomConfigs)) {
+    roomConfigByName.set(normalise(key), entry);
+    if (entry?.name) {
+      roomConfigByName.set(normalise(entry.name), entry);
+    }
+  }
+  const usedRoomConfigs = new Set<RoomDiagramConfig>();
+  const matchedRoomConfig = (
+    id: string,
+    name?: string
+  ): RoomDiagramConfig | undefined => {
+    const match =
+      roomConfigs[id] ?? (name ? roomConfigByName.get(normalise(name)) : undefined);
+    if (match) {
+      usedRoomConfigs.add(match);
+    }
+    return match;
+  };
+  const roomConfig = (id: string, name?: string): RoomDiagramConfig | undefined =>
+    matchedRoomConfig(id, name);
 
   const roomsByCircuit = new Map<string, RoomPayload[]>();
   for (const room of payload.rooms) {
@@ -945,7 +973,7 @@ export function buildDiagram(
     rows.forEach((row, rowIndex) => {
       const rowY = ROWS_Y0 + rowIndex * ROW_H;
       const room = row.room;
-      const cfgRoom = roomConfig(row.key);
+      const cfgRoom = roomConfig(row.key, room?.name);
       const label = room?.name ?? cfgRoom?.name ?? row.key;
       const stubY = rowY + EMIT_H / 2;
 
@@ -1122,6 +1150,34 @@ export function buildDiagram(
   returnBus.color = busLive ? returnColor(coolestBack) : undefined;
 
   const legendY = ROWS_Y0 + maxRows * ROW_H + M;
+  // What did not line up.  A key that matches nothing is silent otherwise: the
+  // column keeps drawing from the payload, so the wiring simply does not apply
+  // and every reading it would have supplied stays a dash.
+  const warnings: string[] = [];
+  const knownCircuits = new Set([
+    ...(payload.circuits ?? []).map((circuit) => circuit.id),
+    ...(payload.external_circuits ?? []).map((circuit) => circuit.id),
+  ]);
+  for (const key of Object.keys(config.circuits ?? {})) {
+    if (!knownCircuits.has(key)) {
+      warnings.push(
+        `circuits.${key}: the system has no circuit with that id. It reports ${[...knownCircuits].join(", ") || "none"}.`
+      );
+    }
+  }
+  for (const [key, entry] of Object.entries(config.rooms ?? {})) {
+    if (!usedRoomConfigs.has(entry)) {
+      const declared = Object.values(config.circuits ?? {}).some((circuit) =>
+        (circuit.rooms ?? []).includes(key)
+      );
+      if (!declared) {
+        warnings.push(
+          `rooms.${key}: no room with that id or name in the system, so this block does nothing.`
+        );
+      }
+    }
+  }
+
   return {
     width,
     height: legendY + LEGEND_H,
@@ -1131,5 +1187,6 @@ export function buildDiagram(
     labels,
     columns,
     legendY,
+    warnings,
   };
 }

@@ -219,6 +219,7 @@ export class Multi2ZoneHeatingDiagram extends LitElement {
   @property({ attribute: false }) public config?: DiagramCardConfig;
   @state() private _payload?: SystemPayload;
   @state() private _error?: string;
+  private _warned = false;
   @state() private _tip?: TipState;
 
   private _hass?: HomeAssistant;
@@ -422,6 +423,20 @@ export class Multi2ZoneHeatingDiagram extends LitElement {
     const payload = this._payload;
     const layout = buildDiagram(payload, this.config, this._lookup);
     const boiler = payload.boiler;
+
+    // Configuration that matches nothing is otherwise invisible: the column keeps
+    // drawing from the payload and every reading the block would have supplied is
+    // just a dash.  Say which ids the system actually reports, once per load.
+    if (layout.warnings.length && !this._warned) {
+      this._warned = true;
+      for (const warning of layout.warnings) {
+        console.warn(`multi2zone-heating-diagram: ${warning}`);
+      }
+      console.info("multi2zone-heating-diagram: the system reports", {
+        circuits: payload.circuits.map((circuit) => `${circuit.id} (${circuit.name})`),
+        rooms: payload.rooms.map((room) => `${room.id} (${room.name})`),
+      });
+    }
 
     return html`
       <ha-card>
