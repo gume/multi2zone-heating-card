@@ -16,17 +16,21 @@ One bundle registers two cards:
 1. Add `https://github.com/gume/multi2zone-heating-card` as a custom repository
    in HACS (category: Dashboard).
 2. Install **Multi2Zone Heating Card**.
-3. Add the resource if HACS does not add it automatically. Note the `dist/`
-   segment: the bundle is not at the root of the repository.
+3. Keep the resource URL HACS creates, and add it only if HACS does not. Both
+   forms resolve, because the repository ships a one-line shim at its root:
 
    ```
+   /hacsfiles/multi2zone-heating-card/multi2zone-heating-card.js
    /hacsfiles/multi2zone-heating-card/dist/multi2zone-heating-card.js
    ```
 
-   That is the same file as
-   `/local/community/multi2zone-heating-card/dist/multi2zone-heating-card.js`.
-   Without `dist/` the URL 404s and Home Assistant reports "Custom element
-   doesn't exist" for both cards.
+   Depending on the HACS version the installed tree may be flattened (bundle at
+   the root) or kept (`dist/`). If the URL does not match the layout, the request
+   404s and Home Assistant reports "Custom element doesn't exist" for both cards.
+
+   To see which one your install has, open each URL in a browser tab: the one
+   that loads is the one to use. The console also names the loaded version:
+   `MULTI2ZONE 0.3.7 multi2zone-heating-card, multi2zone-heating-diagram`.
 
 ### Manual
 
@@ -156,9 +160,9 @@ pump, a column falls back to the circuit's own `active` flag.
 
 ## Troubleshooting
 
-`Custom element doesn't exist: multi2zone-heating-diagram` means the file at the
-resource URL is older than 0.3.0, or the browser kept a cached copy. The bundle
-says which it is:
+`Custom element doesn't exist: multi2zone-heating-diagram` means the resource URL
+did not load: either the path does not match the installed layout, or the file is
+an old build, or the browser kept a cached copy. The bundle says which:
 
 - the browser console shows `MULTI2ZONE 0.3.3 multi2zone-heating-card,
   multi2zone-heating-diagram` on every page load, and

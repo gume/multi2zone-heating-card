@@ -2111,7 +2111,7 @@ function as() {
   });
 }
 as();
-const ui = "0.3.6";
+const ui = "0.3.7";
 var ls = Object.defineProperty, cs = Object.getOwnPropertyDescriptor, Q = (t, e, i, s) => {
   for (var r = s > 1 ? void 0 : s ? cs(e, i) : e, n = t.length - 1, o; n >= 0; n--)
     (o = t[n]) && (r = (s ? o(e, i, r) : o(r)) || r);
