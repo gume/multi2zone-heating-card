@@ -1,6 +1,6 @@
 # Multi2Zone Heating Card
 
-![Multi2Zone Heating Card](docs/logo.png)
+![Multi2Zone Heating Card](https://raw.githubusercontent.com/gume/multi2zone-heating-card/main/docs/logo.png)
 
 Lovelace cards for the
 [Multi2Zone Heating](https://github.com/gume/multi2zone-heating) integration.
