@@ -17,7 +17,7 @@ import type { HomeAssistant, SystemPayload } from "./types";
 const EVENT_UPDATED = "multi2zone_heating_updated";
 const WS_SYSTEM = "multi2zone_heating/system";
 
-const DIAGRAM_TYPE = "multi2zone-heating-diagram";
+export const DIAGRAM_TYPE = "multi2zone-heating-diagram";
 const DIAGRAM_EDITOR_TYPE = "multi2zone-heating-diagram-editor";
 
 const SUPPLY = "#d2793a";

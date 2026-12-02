@@ -145,6 +145,21 @@ Nothing beyond the wiring above. `circuits.<id>.pump` (state `on`/`off`) and
 pump, a column falls back to the circuit's own `active` flag.
 
 
+## Troubleshooting
+
+`Custom element doesn't exist: multi2zone-heating-diagram` means the file at the
+resource URL is older than 0.3.0, or the browser kept a cached copy. The bundle
+says which it is:
+
+- the browser console shows `MULTI2ZONE 0.3.3 multi2zone-heating-card,
+  multi2zone-heating-diagram` on every page load, and
+- `window.multi2zoneHeatingCard` holds the same version.
+
+If that line is missing or shows an older number, the loaded file is stale:
+re-download the card in HACS, restart Home Assistant, and make sure the resource
+URL carries HACS's `?hacstag=…` (or bump `?v=` yourself when serving from
+`/local`).
+
 ## Development
 
 ```bash

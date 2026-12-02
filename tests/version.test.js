@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+
+/**
+ * The bundle prints its version and exposes it on `window`, which is how a stale
+ * resource file is told apart from a broken card.  That only helps if the number
+ * is the one that was packaged.
+ */
+const root = path.dirname(new URL(import.meta.url).pathname);
+const pkg = JSON.parse(
+  fs.readFileSync(path.join(root, "..", "package.json"), "utf8")
+);
+const source = fs.readFileSync(path.join(root, "..", "src", "version.ts"), "utf8");
+const match = /export const VERSION = "([^"]+)"/.exec(source);
+
+test("the bundle version is the package version", () => {
+  assert.ok(match, "src/version.ts declares a VERSION");
+  assert.equal(match[1], pkg.version);
+});

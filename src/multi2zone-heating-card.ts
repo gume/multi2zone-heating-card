@@ -1,7 +1,9 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
+import { DIAGRAM_TYPE } from "./multi2zone-heating-diagram-card";
 import "./multi2zone-heating-diagram-card";
+import { VERSION } from "./version";
 
 import type {
   CardConfig,
@@ -626,8 +628,15 @@ window.customCards.push({
   documentationURL: "https://github.com/gume/multi2zone-heating-card",
 });
 
+// Both elements are registered by now: the diagram module is imported above.
+// Naming them is the fastest way to tell a stale resource from a broken card,
+// because a cached bundle registers neither and says so here.
+(window as unknown as { multi2zoneHeatingCard?: string }).multi2zoneHeatingCard =
+  VERSION;
+
 console.info(
-  `%c MULTI2ZONE-HEATING-CARD %c 0.2.2 `,
+  `%c MULTI2ZONE %c ${VERSION} %c ${CARD_TYPE}, ${DIAGRAM_TYPE}`,
   "color: white; background: #2e7d32; font-weight: 700;",
-  "color: #2e7d32; background: white; font-weight: 700;"
+  "color: #2e7d32; background: white; font-weight: 700;",
+  "color: #6b7a8c; font-weight: 400;"
 );
