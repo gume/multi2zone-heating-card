@@ -50,7 +50,6 @@ export interface GatePayload {
 export interface RoomEntities {
   heating?: string | null;
   inhibition?: string | null;
-  heat_request?: string | null;
   demand?: string | null;
   heating_active?: string | null;
   heat_without_demand?: string | null;

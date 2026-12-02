@@ -1042,8 +1042,6 @@ export function buildDiagram(
 
       // room
       const climate = room ? roomClimate(room, cfgRoom, lookup) : undefined;
-      const requestEntityId = room?.entities.heat_request ?? undefined;
-      const requestLive = requestEntityId ? lookup(requestEntityId) : undefined;
       const groups: FactGroup[] = [];
 
       if (climate) {
@@ -1066,18 +1064,14 @@ export function buildDiagram(
 
       const multis: Fact[] = [
         { label: "state", value: room?.state ?? "external" },
-        { label: "heat request", value: requestLive ? requestLive.state : "—" },
-        { label: "request", value: onOff(room?.request) },
-        { label: "demand", value: onOff(room?.demand) },
+        { label: "request (thermostat)", value: onOff(room?.request) },
+        { label: "demand (plant)", value: onOff(room?.demand) },
         { label: "heating", value: onOff(room?.heating) },
         {
           label: "inhibit",
           value: room?.inhibit ? room.inhibit_reason || "yes" : "no",
         },
         { label: "parity", value: room?.parity ? room.parity_reason || "differs" : "ok" },
-        ...(requestEntityId
-          ? [{ label: "request entity", value: requestEntityId }]
-          : []),
       ];
       groups.push({ title: "Multi2Zone", facts: multis });
 
@@ -1106,14 +1100,14 @@ export function buildDiagram(
         sub: room ? setpoint(room, cfgRoom, lookup) : undefined,
         badges: room
           ? [
-              { letter: "R", on: requestLive?.state === "on" },
+              { letter: "R", on: Boolean(room.request) },
               { letter: "D", on: Boolean(room.demand) },
               { letter: "H", on: Boolean(room.heating) },
             ]
           : [],
         tone: stateTone(room?.state ?? null),
         on: Boolean(room?.heating),
-        entityId: climate?.entityId ?? requestEntityId,
+        entityId: climate?.entityId,
         groups,
       });
     });
