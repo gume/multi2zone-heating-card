@@ -16,8 +16,17 @@ One bundle registers two cards:
 1. Add `https://github.com/gume/multi2zone-heating-card` as a custom repository
    in HACS (category: Dashboard).
 2. Install **Multi2Zone Heating Card**.
-3. Add the resource if HACS does not add it automatically:
-   `/hacsfiles/multi2zone-heating-card/multi2zone-heating-card.js` (module).
+3. Add the resource if HACS does not add it automatically. Note the `dist/`
+   segment: the bundle is not at the root of the repository.
+
+   ```
+   /hacsfiles/multi2zone-heating-card/dist/multi2zone-heating-card.js
+   ```
+
+   That is the same file as
+   `/local/community/multi2zone-heating-card/dist/multi2zone-heating-card.js`.
+   Without `dist/` the URL 404s and Home Assistant reports "Custom element
+   doesn't exist" for both cards.
 
 ### Manual
 

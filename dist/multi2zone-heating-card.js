@@ -2085,7 +2085,7 @@ function ts() {
   });
 }
 ts();
-const li = "0.3.3";
+const li = "0.3.4";
 var es = Object.defineProperty, is = Object.getOwnPropertyDescriptor, J = (t, e, i, s) => {
   for (var r = s > 1 ? void 0 : s ? is(e, i) : e, n = t.length - 1, o; n >= 0; n--)
     (o = t[n]) && (r = (s ? o(e, i, r) : o(r)) || r);
