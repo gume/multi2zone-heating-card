@@ -134,7 +134,13 @@ export interface MixerConfig {
 }
 
 export interface CircuitConfig {
-  /** the circuit's name in the system, for a block keyed by something else */
+  /**
+   * The circuit this block is about, when the key is your own shorthand.  It
+   * takes the id the system reports or its name, so `mf: { id: mf_circuit }`
+   * wires the circuit called `mf_circuit` and keeps the short key.
+   */
+  id?: string;
+  /** the circuit's name in the system, matched like `id` */
   name?: string;
   pump?: string;
   flow?: string;
@@ -149,6 +155,8 @@ export interface CircuitConfig {
 }
 
 export interface RoomDiagramConfig {
+  /** the room this block is about: the id the system reports, or its name */
+  id?: string;
   name?: string;
   climate?: string;
   /** the room reading when there is no climate entity */
@@ -528,17 +536,22 @@ export function buildDiagram(
   const circuitConfigByName = new Map<string, CircuitConfig>();
   for (const [key, entry] of Object.entries(circuitConfigs)) {
     circuitConfigByName.set(normalise(key), entry);
+    if (entry?.id) {
+      circuitConfigByName.set(normalise(entry.id), entry);
+    }
     if (entry?.name) {
       circuitConfigByName.set(normalise(entry.name), entry);
     }
   }
   const usedCircuitConfigs = new Set<CircuitConfig>();
-  // A circuit block is matched by id, then by the name the system gives it:
-  // rooms were already matched that way, and writing the name you see in Home
-  // Assistant is what the card invites.
+  // A circuit block is matched by its key, then by the `id` or `name` it
+  // declares, then by the name the system gives the circuit.  Rooms were
+  // already matched by name, and writing a short key with an `id:` alias is
+  // easier than renaming the block to the id the integration invented.
   const circuitConfig = (id: string, name?: string): CircuitConfig => {
     const match =
       circuitConfigs[id] ??
+      circuitConfigByName.get(normalise(id)) ??
       (name ? circuitConfigByName.get(normalise(name)) : undefined);
     if (match) {
       usedCircuitConfigs.add(match);
@@ -553,6 +566,9 @@ export function buildDiagram(
   const roomConfigByName = new Map<string, RoomDiagramConfig>();
   for (const [key, entry] of Object.entries(roomConfigs)) {
     roomConfigByName.set(normalise(key), entry);
+    if (entry?.id) {
+      roomConfigByName.set(normalise(entry.id), entry);
+    }
     if (entry?.name) {
       roomConfigByName.set(normalise(entry.name), entry);
     }
@@ -563,7 +579,9 @@ export function buildDiagram(
     name?: string
   ): RoomDiagramConfig | undefined => {
     const match =
-      roomConfigs[id] ?? (name ? roomConfigByName.get(normalise(name)) : undefined);
+      roomConfigs[id] ??
+      roomConfigByName.get(normalise(id)) ??
+      (name ? roomConfigByName.get(normalise(name)) : undefined);
     if (match) {
       usedRoomConfigs.add(match);
     }
@@ -1291,10 +1309,13 @@ export function buildDiagram(
   for (const [key, entry] of Object.entries(circuitConfigs)) {
     if (!usedCircuitConfigs.has(entry)) {
       warnings.push(
-        `circuits.${key}: the system has no circuit with that id or name. It reports ${knownCircuits.join(", ") || "none"}.`
+        `circuits.${key}: the system has no circuit with that id or name, so this block does nothing. Use one of ${knownCircuits.join(", ") || "none"} as the key, or keep your key and add id: <id>.`
       );
     }
   }
+  const knownRooms = (payload.rooms ?? []).map(
+    (room) => `${room.id} (${room.name})`
+  );
   for (const [key, entry] of Object.entries(config.rooms ?? {})) {
     if (!usedRoomConfigs.has(entry)) {
       const declared = Object.values(config.circuits ?? {}).some((circuit) =>
@@ -1302,7 +1323,7 @@ export function buildDiagram(
       );
       if (!declared) {
         warnings.push(
-          `rooms.${key}: no room with that id or name in the system, so this block does nothing.`
+          `rooms.${key}: no room with that id or name in the system, so this block does nothing. It reports ${knownRooms.join(", ") || "none"}. Keep your key and add id: <id> to point the block at one.`
         );
       }
     }

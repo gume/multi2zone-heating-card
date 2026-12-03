@@ -729,6 +729,69 @@ describe("configuration matching", () => {
     assert.match(layout.warnings[0], /sensor\.return_temp_gone/);
   });
 
+  test("wires a block keyed by shorthand through its id", () => {
+    const data = payload({ circuits: [circuit({ id: "mf_circuit", name: "MF circuit" })] });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      circuits: {
+        mf: { id: "mf_circuit", pump: "binary_sensor.pump1", flow: "sensor.flow" },
+      },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom(LIVE));
+    const pump = layout.nodes.find((node) => node.kind === "pump");
+
+    assert.equal(pump.on, true, "the alias selects the circuit");
+    assert.equal(pump.value, "16.0 L/min", "and with it the flow reading");
+    assert.deepEqual(layout.warnings, []);
+  });
+
+  test("wires a room block keyed by shorthand through its id", () => {
+    const data = payload({
+      rooms: [roomPayload({ id: "mf_sport", name: "Sport" })],
+      circuits: [circuit({ id: "c1" })],
+    });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      rooms: { sport: { id: "mf_sport", climate: "climate.thermostat_floor" } },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom({ ...LIVE, ...floorLive }));
+    const node = layout.nodes.find((entry) => entry.kind === "room");
+
+    assert.equal(node.value, "19.5 °C");
+    assert.equal(node.title, "Sport", "the system's name still labels the box");
+    assert.deepEqual(layout.warnings, []);
+  });
+
+  test("a circuit warning says what to use as the key", () => {
+    const data = payload({ circuits: [circuit({ id: "mf_circuit", name: "MF circuit" })] });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      circuits: { mf: { pump: "binary_sensor.pump1" } },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom(LIVE));
+    assert.equal(layout.warnings.length, 1);
+    assert.match(layout.warnings[0], /mf_circuit \(MF circuit\)/);
+    assert.match(layout.warnings[0], /id: <id>/);
+  });
+
+  test("a room warning lists the rooms the system reports", () => {
+    const data = payload({
+      rooms: [room({ id: "mf_sport", name: "Sport" })],
+      circuits: [circuit({ id: "c1" })],
+    });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      rooms: { sport_room: { climate: "climate.sport" } },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom(LIVE));
+    const warning = layout.warnings.find((entry) => entry.includes("rooms.sport_room"));
+    assert.match(warning, /mf_sport \(Sport\)/);
+  });
+
   test("does not warn about a circuit block that matches nothing twice", () => {
     const data = payload({ circuits: [circuit({ id: "c1", name: "Loop 1" })] });
     const config = {
