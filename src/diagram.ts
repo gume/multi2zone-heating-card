@@ -788,6 +788,8 @@ export function buildDiagram(
 
   // columns
   let maxRows = 0;
+  // declared rooms that the system already draws, reported with the rest
+  const deadRoomEntries: string[] = [];
   columnSpecs.forEach((column, index) => {
     const x0 = M + index * COL_W;
     const fx = x0 + FX_OFF;
@@ -822,15 +824,38 @@ export function buildDiagram(
       live: circuitLive,
     });
 
-    // rows: rooms of this column, plus the extra rooms declared in the config
+    // rows: rooms of this column, plus the extra rooms declared in the config.
+    // A declared room is skipped when the system already draws it here — the
+    // same id, the same name, or the same configuration block — because the row
+    // would appear twice: once with the request, demand and heating of the
+    // room, once as a room the system does not own.
     const rows = column.rooms.map((room) => ({
       room,
       key: room.id,
     }));
-    for (const roomId of column.externalRoomIds) {
-      if (!rows.some((row) => row.key === roomId)) {
-        rows.push({ room: undefined as unknown as RoomPayload, key: roomId });
+    const drawnNames = new Set<string>();
+    const drawnBlocks = new Set<RoomDiagramConfig>();
+    for (const room of column.rooms) {
+      drawnNames.add(normalise(room.id));
+      drawnNames.add(normalise(room.name));
+      const block = roomConfig(room.id, room.name);
+      if (block) {
+        drawnBlocks.add(block);
       }
+    }
+    for (const roomId of column.externalRoomIds) {
+      const block = roomConfig(roomId);
+      const already =
+        rows.some((row) => row.key === roomId) ||
+        drawnNames.has(normalise(roomId)) ||
+        (block !== undefined && drawnBlocks.has(block));
+      if (already) {
+        deadRoomEntries.push(
+          `circuits.${column.id}.rooms: ${roomId} is already a room of this circuit, so the entry draws nothing.`
+        );
+        continue;
+      }
+      rows.push({ room: undefined as unknown as RoomPayload, key: roomId });
     }
     maxRows = Math.max(maxRows, rows.length);
     const lastRowY =
@@ -1372,6 +1397,7 @@ export function buildDiagram(
       warnings.push(`${path}: ${entityId} is not in Home Assistant.`);
     }
   }
+  warnings.push(...deadRoomEntries);
 
   return {
     width,

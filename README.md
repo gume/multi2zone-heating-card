@@ -32,7 +32,7 @@ One bundle registers two cards:
    update with *The installed content has no dist/multi2zone-heating-card.js*.
 
    The console names the loaded version on every page load:
-   `MULTI2ZONE 0.3.12 multi2zone-heating-card, multi2zone-heating-diagram`.
+   `MULTI2ZONE 0.3.13 multi2zone-heating-card, multi2zone-heating-diagram`.
 
 ### Manual
 
@@ -135,7 +135,8 @@ does not know which sensor measures what, so it cannot supply them.
 
 A room without `climate` uses `temperature`. A room that the system does not
 own (declared under `circuits.<id>.rooms`) has no request, demand or heating, so
-it draws no R/D/H badges.
+it draws no R/D/H badges. A declared room the system *does* already report on
+that circuit is drawn once, not twice, and the line is reported as dead weight.
 
 `circuits` and `rooms` are both matched by id, then by the name the system gives
 them, ignoring case and punctuation: `circuits: { "BF floor circuit": … }` wires
@@ -238,7 +239,7 @@ pump, a column falls back to the circuit's own `active` flag.
 did not load: either the path does not match the installed layout, or the file is
 an old build, or the browser kept a cached copy. The bundle says which:
 
-- the browser console shows `MULTI2ZONE 0.3.12 multi2zone-heating-card,
+- the browser console shows `MULTI2ZONE 0.3.13 multi2zone-heating-card,
   multi2zone-heating-diagram` on every page load, and
 - `window.multi2zoneHeatingCard` holds the same version.
 
@@ -282,7 +283,7 @@ file's top third are enough to describe a whole system.
 Both cards render and are installed in a live Home Assistant at version 0.3.0:
 the animated flow, the pump ring, the emitter wash, the mixer arc, the spiral and
 the bubble's flipping were checked against the ThermoBench stack. The layout
-rules are covered by 77 tests (`npm test`); the drawing itself — animation
+rules are covered by 79 tests (`npm test`); the drawing itself — animation
 timing, colours on screen, bubble placement — still needs eyes or a screenshot.
 Each card's visual editor only edits the title and the system; the room
 temperature sources and the diagram's sensor wiring are YAML-only.

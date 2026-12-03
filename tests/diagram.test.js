@@ -777,6 +777,52 @@ describe("configuration matching", () => {
     assert.match(layout.warnings[0], /id: <id>/);
   });
 
+  test("draws a declared room once when the system already owns it", () => {
+    const data = payload({
+      rooms: [room({ id: "bf_lab", name: "Lab", circuit_id: "c1" })],
+      circuits: [circuit({ id: "c1", name: "Loop 1" })],
+    });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      circuits: { c1: { ...CONFIG.circuits.c1, rooms: ["lab"] } },
+      rooms: { lab: { name: "Lab", climate: "climate.thermostat_floor" } },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom({ ...LIVE, ...floorLive }));
+    const rooms = layout.nodes.filter((node) => node.kind === "room");
+
+    assert.equal(rooms.length, 1, "one Lab, not two");
+    assert.equal(rooms[0].title, "Lab");
+    assert.equal(layout.warnings.length, 1);
+    assert.match(layout.warnings[0], /circuits\.c1\.rooms: lab/);
+    assert.match(layout.warnings[0], /already a room of this circuit/);
+  });
+
+  test("still draws a declared room the system does not own", () => {
+    const data = payload({
+      rooms: [room({ id: "bf_lab", name: "Lab", circuit_id: "c1" })],
+      circuits: [circuit({ id: "c1", name: "Loop 1" })],
+    });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      circuits: { c1: { ...CONFIG.circuits.c1, rooms: ["bathroom"] } },
+      rooms: { bathroom: { name: "Bathroom", temperature: "sensor.bath" } },
+    };
+
+    const layout = buildDiagram(
+      data,
+      config,
+      lookupFrom({ ...LIVE, ...floorLive, "sensor.bath": { state: "22", unit: "°C" } })
+    );
+    const rooms = layout.nodes.filter((node) => node.kind === "room");
+
+    assert.equal(rooms.length, 2);
+    assert.equal(
+      layout.warnings.filter((entry) => entry.includes("already a room")).length,
+      0
+    );
+  });
+
   test("a room warning lists the rooms the system reports", () => {
     const data = payload({
       rooms: [room({ id: "mf_sport", name: "Sport" })],
