@@ -434,6 +434,53 @@ describe("the mixer", () => {
     const layout = layoutWith();
     assert.equal(layout.nodes.some((node) => node.kind === "mixer"), false);
   });
+
+  test("is drawn for a target valve, the way a pulse mixer is wired", () => {
+    // A pulse mixer has a target position and no position feedback, which is
+    // the only reading some of them report.
+    const layout = layoutWith(
+      { "sensor.mixer_target": { state: "30", unit: "%" } },
+      {
+        ...CONFIG,
+        circuits: {
+          c1: {
+            ...CONFIG.circuits.c1,
+            mixer: { target: "sensor.mixer_target" },
+          },
+        },
+      }
+    );
+    const mixer = layout.nodes.find((node) => node.kind === "mixer");
+    assert.ok(mixer, "the mixer is drawn for a target on its own");
+    assert.equal(mixer.opening, undefined, "no feedback, so no arc");
+    const facts = mixer.groups.flatMap((group) => group.facts);
+    const target = facts.find((fact) => fact.label === "target");
+    assert.equal(target.value, "30 %");
+    const position = facts.find((fact) => fact.label === "position");
+    assert.equal(position.value, "not configured");
+  });
+
+  test("says which head is missing instead of leaving a dash", () => {
+    const layout = layoutWith(
+      {},
+      {
+        ...CONFIG,
+        circuits: {
+          c1: { ...CONFIG.circuits.c1, mixer: { position: "sensor.gone" } },
+        },
+      }
+    );
+    const mixer = layout.nodes.find((node) => node.kind === "mixer");
+    const facts = mixer.groups.flatMap((group) => group.facts);
+    assert.equal(
+      facts.find((fact) => fact.label === "position").value,
+      "not found in Home Assistant"
+    );
+    assert.equal(
+      facts.find((fact) => fact.label === "mixed").value,
+      "not configured"
+    );
+  });
 });
 
 // ---- geometry -----------------------------------------------------------------
@@ -650,6 +697,93 @@ describe("configuration matching", () => {
   test("stays silent when every block lines up", () => {
     const layout = layoutWith();
     assert.deepEqual(layout.warnings, []);
+  });
+
+  test("matches a circuit by its name when the key is not its id", () => {
+    const data = payload({ circuits: [circuit({ id: "c1", name: "Loop 1" })] });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      circuits: { "Loop 1": { pump: "binary_sensor.pump1" } },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom(LIVE));
+    const pump = layout.nodes.find((node) => node.kind === "pump");
+
+    assert.equal(pump.on, true, "the pump is decided by the block that names it");
+    assert.deepEqual(layout.warnings, []);
+  });
+
+  test("warns about a configured entity Home Assistant does not have", () => {
+    const layout = layoutWith(
+      {},
+      {
+        ...CONFIG,
+        circuits: {
+          c1: { ...CONFIG.circuits.c1, return_temp: "sensor.return_temp_gone" },
+        },
+      }
+    );
+
+    assert.equal(layout.warnings.length, 1);
+    assert.match(layout.warnings[0], /circuits\.c1\.return_temp/);
+    assert.match(layout.warnings[0], /sensor\.return_temp_gone/);
+  });
+
+  test("does not warn about a circuit block that matches nothing twice", () => {
+    const data = payload({ circuits: [circuit({ id: "c1", name: "Loop 1" })] });
+    const config = {
+      type: "custom:multi2zone-heating-diagram",
+      circuits: { bf: { pump: "binary_sensor.nowhere" } },
+    };
+
+    const layout = buildDiagram(data, config, lookupFrom(LIVE));
+    assert.equal(layout.warnings.length, 1, "one reason, not two");
+  });
+});
+
+// ---- what the bubbles say when there is no reading ---------------------------
+
+describe("missing readings", () => {
+  test("a pump with no entity says so", () => {
+    const layout = layoutWith({}, { type: "custom:multi2zone-heating-diagram" });
+    assert.equal(fact(layout, "running").value, "no pump configured");
+  });
+
+  test("a pump whose entity is gone says that instead of off", () => {
+    const layout = layoutWith(
+      {},
+      {
+        ...CONFIG,
+        circuits: { c1: { ...CONFIG.circuits.c1, pump: "binary_sensor.gone" } },
+      }
+    );
+    assert.equal(fact(layout, "running").value, "not found in Home Assistant");
+    assert.equal(
+      layout.nodes.find((node) => node.kind === "pump").on,
+      false,
+      "and the pump is still drawn as stopped"
+    );
+  });
+
+  test("an emitter with no sensor of its own names the missing flow temperature", () => {
+    const layout = layoutWith(
+      {},
+      { type: "custom:multi2zone-heating-diagram" }
+    );
+    const emitter = layout.nodes.find((node) => node.kind === "emitter");
+    const forward = emitter.groups
+      .flatMap((group) => group.facts)
+      .find((fact) => fact.label === "forward (no emitter sensor)");
+    assert.equal(forward.value, "no flow_temp on the circuit");
+  });
+
+  test("a room with no thermostat says which one it looked for", () => {
+    const layout = layoutWith({}, { type: "custom:multi2zone-heating-diagram" });
+    const roomNode = layout.nodes.find((node) => node.kind === "room");
+    const thermostat = roomNode.groups.find(
+      (group) => group.title === "Thermostat"
+    );
+    assert.match(thermostat.facts[0].value, /rooms\.living\.climate/);
   });
 });
 

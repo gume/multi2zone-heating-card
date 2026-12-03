@@ -32,7 +32,7 @@ One bundle registers two cards:
    update with *The installed content has no dist/multi2zone-heating-card.js*.
 
    The console names the loaded version on every page load:
-   `MULTI2ZONE 0.3.10 multi2zone-heating-card, multi2zone-heating-diagram`.
+   `MULTI2ZONE 0.3.11 multi2zone-heating-card, multi2zone-heating-diagram`.
 
 ### Manual
 
@@ -104,7 +104,7 @@ circuits:
   ext:                       # an external circuit: mixer instead of a loop switch
     pump: binary_sensor.heatpumpsn_controller_floor_pump_running
     flow: sensor.heatpumpsn_house_pump3_flow
-    mixer:
+    mixer:                   # a pulse mixer: position feedback, or only a target
       position: sensor.heatpumpsn_controller_mixer_position
       temperature: sensor.heatpumpsn_controller_mixed_temperature
       target: sensor.heatpumpsn_controller_mixer_target_position
@@ -136,6 +136,29 @@ does not know which sensor measures what, so it cannot supply them.
 A room without `climate` uses `temperature`. A room that the system does not
 own (declared under `circuits.<id>.rooms`) has no request, demand or heating, so
 it draws no R/D/H badges.
+
+`circuits` and `rooms` are both matched by id, then by the name the system gives
+them, ignoring case and punctuation: `circuits: { "BF floor circuit": … }` wires
+the circuit the integration calls *BF floor circuit* just as `circuits: { c1: … }`
+does. A block that matches neither is reported — see below.
+
+### When a reading is a dash
+
+Every configured entity that Home Assistant does not have leaves its reading a
+dash, and until now the reason was invisible. Two things say why:
+
+* the card lists the configuration that does not apply, under the drawing — a
+  block whose key matches no circuit or room, and every configured entity id
+  that is not in Home Assistant, with its path (`circuits.c1.return_temp:
+  sensor.gone is not in Home Assistant`). The same lines go to the console;
+* the hover bubble names the missing part: `running: no pump configured`,
+  `flow: not found in Home Assistant`, `forward (no emitter sensor): no
+  flow_temp on the circuit`, and for a room with no thermostat, the block to add
+  (`no rooms.living.climate, and no climate.living`).
+
+A pump is only animated when its entity is `on`, and a loop only flows when the
+pump runs: a column with no `pump` falls back to the circuit's own `active`
+flag, which is why a circuit can look busy with a stopped pump beside it.
 
 Every box carries the readings that fit — a room shows its temperature and
 setpoint, an emitter its mean temperature and output, a pump its flow, the mixer
@@ -198,7 +221,7 @@ pump, a column falls back to the circuit's own `active` flag.
 did not load: either the path does not match the installed layout, or the file is
 an old build, or the browser kept a cached copy. The bundle says which:
 
-- the browser console shows `MULTI2ZONE 0.3.10 multi2zone-heating-card,
+- the browser console shows `MULTI2ZONE 0.3.11 multi2zone-heating-card,
   multi2zone-heating-diagram` on every page load, and
 - `window.multi2zoneHeatingCard` holds the same version.
 
@@ -242,7 +265,7 @@ file's top third are enough to describe a whole system.
 Both cards render and are installed in a live Home Assistant at version 0.3.0:
 the animated flow, the pump ring, the emitter wash, the mixer arc, the spiral and
 the bubble's flipping were checked against the ThermoBench stack. The layout
-rules are covered by 64 tests (`npm test`); the drawing itself — animation
+rules are covered by 73 tests (`npm test`); the drawing itself — animation
 timing, colours on screen, bubble placement — still needs eyes or a screenshot.
 Each card's visual editor only edits the title and the system; the room
 temperature sources and the diagram's sensor wiring are YAML-only.

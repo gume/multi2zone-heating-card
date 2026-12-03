@@ -206,6 +206,24 @@ export class Multi2ZoneHeatingDiagram extends LitElement {
       color: var(--secondary-text-color);
       word-break: break-all;
     }
+    .warnings {
+      margin-top: 8px;
+      border-top: 1px solid var(--divider-color);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.78rem;
+    }
+    .warnings-title {
+      color: var(--warning-color, #ffa000);
+      font-weight: 600;
+    }
+    .warning {
+      color: var(--secondary-text-color);
+      font-family: var(--code-font-family, monospace);
+      word-break: break-word;
+    }
     .loading,
     .error {
       padding: 16px;
@@ -486,7 +504,28 @@ export class Multi2ZoneHeatingDiagram extends LitElement {
           </div>
           ${this._tip ? this._renderTip(this._tip) : nothing}
         </div>
+        ${layout.warnings.length ? this._renderWarnings(layout) : nothing}
       </ha-card>
+    `;
+  }
+
+  /**
+   * Configuration that matches nothing, on the card itself.  A wall of dashes
+   * with no explanation is what makes a wiring mistake invisible, and the
+   * console is not where anyone looks while a dashboard is open.
+   */
+  private _renderWarnings(layout: DiagramLayout) {
+    return html`
+      <div class="warnings">
+        <div class="warnings-title">
+          ${layout.warnings.length}
+          ${layout.warnings.length === 1 ? "entry does" : "entries do"} not match
+          this system
+        </div>
+        ${layout.warnings.map(
+          (warning) => html`<div class="warning">${warning}</div>`
+        )}
+      </div>
     `;
   }
 

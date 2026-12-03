@@ -134,6 +134,8 @@ export interface MixerConfig {
 }
 
 export interface CircuitConfig {
+  /** the circuit's name in the system, for a block keyed by something else */
+  name?: string;
   pump?: string;
   flow?: string;
   /** the pump's two pipe thermometers */
@@ -255,6 +257,17 @@ export function formatEntity(live: LiveEntity | undefined): string {
       ? parsed.toFixed(Math.abs(parsed) >= 100 ? 0 : 1)
       : live.state;
   return live.unit ? `${value} ${live.unit}` : value;
+}
+
+/** A configured reading, or why it has none: an absent entity is not a zero. */
+function readingOf(
+  entityId: string | undefined,
+  live: LiveEntity | undefined
+): string {
+  if (!entityId) {
+    return "not configured";
+  }
+  return live ? formatEntity(live) : "not found in Home Assistant";
 }
 
 function numericState(live: LiveEntity | undefined): number | undefined {
@@ -508,13 +521,34 @@ export function buildDiagram(
   const labels: DiagramLabel[] = [];
   const columns: DiagramColumn[] = [];
 
-  const circuitConfig = (id: string): CircuitConfig => config.circuits?.[id] ?? {};
+  const normalise = (value: string): string =>
+    value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+  const circuitConfigs = config.circuits ?? {};
+  const circuitConfigByName = new Map<string, CircuitConfig>();
+  for (const [key, entry] of Object.entries(circuitConfigs)) {
+    circuitConfigByName.set(normalise(key), entry);
+    if (entry?.name) {
+      circuitConfigByName.set(normalise(entry.name), entry);
+    }
+  }
+  const usedCircuitConfigs = new Set<CircuitConfig>();
+  // A circuit block is matched by id, then by the name the system gives it:
+  // rooms were already matched that way, and writing the name you see in Home
+  // Assistant is what the card invites.
+  const circuitConfig = (id: string, name?: string): CircuitConfig => {
+    const match =
+      circuitConfigs[id] ??
+      (name ? circuitConfigByName.get(normalise(name)) : undefined);
+    if (match) {
+      usedCircuitConfigs.add(match);
+    }
+    return match ?? {};
+  };
 
   // A room is matched by id, then by the name the system gives it.  Room ids are
   // the integration's, and users write YAML against the room *names* they see -
   // so matching by name turns a silent column of dashes into the intended wiring.
-  const normalise = (value: string): string =>
-    value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
   const roomConfigs = config.rooms ?? {};
   const roomConfigByName = new Map<string, RoomDiagramConfig>();
   for (const [key, entry] of Object.entries(roomConfigs)) {
@@ -565,7 +599,7 @@ export function buildDiagram(
       external: false,
       circuit,
       rooms: roomsByCircuit.get(circuit.id) ?? [],
-      externalRoomIds: circuitConfig(circuit.id).rooms ?? [],
+      externalRoomIds: circuitConfig(circuit.id, circuit.name).rooms ?? [],
     })),
     ...payload.external_circuits.map((circuit) => ({
       id: circuit.id,
@@ -573,7 +607,7 @@ export function buildDiagram(
       external: true,
       externalCircuit: circuit,
       rooms: roomsByCircuit.get(circuit.id) ?? [],
-      externalRoomIds: circuitConfig(circuit.id).rooms ?? [],
+      externalRoomIds: circuitConfig(circuit.id, circuit.name).rooms ?? [],
     })),
   ];
 
@@ -742,7 +776,7 @@ export function buildDiagram(
     const emitX = x0 + EMIT_OFF;
     const rx = x0 + RX_OFF;
     const roomX = x0 + ROOM_OFF;
-    const cfg = circuitConfig(column.id);
+    const cfg = circuitConfig(column.id, column.name);
 
     const circuit = column.circuit;
     const external = column.externalCircuit;
@@ -892,12 +926,25 @@ export function buildDiagram(
 
     // the mixer of an external circuit sits on the forward line
     const mixer = cfg.mixer;
-    if (mixer && (mixer.position || mixer.temperature)) {
+    if (mixer && (mixer.position || mixer.temperature || mixer.target)) {
       const position = percentOf(lookup(mixer.position ?? ""));
       const mixed = lookup(mixer.temperature ?? "");
       const target = percentOf(lookup(mixer.target ?? ""));
       const pct = (value: number | undefined): string =>
         value === undefined ? "—" : `${value.toFixed(0)} %`;
+      // the bubble says why a number is missing; the drawing stays short
+      const reading = (
+        entityId: string | undefined,
+        live: LiveEntity | undefined,
+        percentage: number | undefined
+      ): string =>
+        !entityId
+          ? "not configured"
+          : live === undefined
+            ? "not found in Home Assistant"
+            : percentage === undefined
+              ? formatEntity(live)
+              : `${percentage.toFixed(0)} %`;
       nodes.push({
         key: `${column.id}-mixer`,
         kind: "mixer",
@@ -921,11 +968,23 @@ export function buildDiagram(
           {
             title: "Pulse mixer",
             facts: [
-              { label: "position", value: pct(position), note: mixer.position },
-              { label: "target", value: pct(target), note: mixer.target },
+              {
+                label: "position",
+                value: reading(
+                  mixer.position,
+                  lookup(mixer.position ?? ""),
+                  position
+                ),
+                note: mixer.position,
+              },
+              {
+                label: "target",
+                value: reading(mixer.target, lookup(mixer.target ?? ""), target),
+                note: mixer.target,
+              },
               {
                 label: "mixed",
-                value: formatEntity(mixed),
+                value: reading(mixer.temperature, mixed, undefined),
                 note: mixer.temperature,
               },
             ],
@@ -954,8 +1013,15 @@ export function buildDiagram(
         {
           title: "Pump",
           facts: [
-            { label: "running", value: pumpLive ? pumpLive.state : "—" },
-            { label: "flow", value: flowValue ?? "—" },
+            {
+              label: "running",
+              value: pumpEntityId
+                ? pumpLive
+                  ? pumpLive.state
+                  : "not found in Home Assistant"
+                : "no pump configured",
+            },
+            { label: "flow", value: readingOf(cfg.flow, flowLive) },
             ...(pipeTemps
               ? [
                   {
@@ -1096,7 +1162,9 @@ export function buildDiagram(
                 : [
                     {
                       label: "forward (no emitter sensor)",
-                      value: formatEntity(flowTempLive),
+                      value: cfg.flow_temp
+                        ? readingOf(cfg.flow_temp, flowTempLive)
+                        : "no flow_temp on the circuit",
                       note: cfg.flow_temp,
                     },
                   ]),
@@ -1136,6 +1204,20 @@ export function buildDiagram(
           { label: "entity", value: climate.entityId },
         ];
         groups.push({ title: "Thermostat", facts });
+      } else {
+        groups.push({
+          title: "Thermostat",
+          facts: [
+            {
+              label: "none found",
+              value: cfgRoom?.climate
+                ? `${cfgRoom.climate} is not in Home Assistant`
+                : `no rooms.${row.key}.climate, and no climate.${slug(
+                    room?.id ?? row.key
+                  )}`,
+            },
+          ],
+        });
       }
 
       const multis: Fact[] = [
@@ -1202,14 +1284,14 @@ export function buildDiagram(
   // column keeps drawing from the payload, so the wiring simply does not apply
   // and every reading it would have supplied stays a dash.
   const warnings: string[] = [];
-  const knownCircuits = new Set([
-    ...(payload.circuits ?? []).map((circuit) => circuit.id),
-    ...(payload.external_circuits ?? []).map((circuit) => circuit.id),
-  ]);
-  for (const key of Object.keys(config.circuits ?? {})) {
-    if (!knownCircuits.has(key)) {
+  const knownCircuits = [
+    ...(payload.circuits ?? []),
+    ...(payload.external_circuits ?? []),
+  ].map((circuit) => `${circuit.id} (${circuit.name})`);
+  for (const [key, entry] of Object.entries(circuitConfigs)) {
+    if (!usedCircuitConfigs.has(entry)) {
       warnings.push(
-        `circuits.${key}: the system has no circuit with that id. It reports ${[...knownCircuits].join(", ") || "none"}.`
+        `circuits.${key}: the system has no circuit with that id or name. It reports ${knownCircuits.join(", ") || "none"}.`
       );
     }
   }
@@ -1223,6 +1305,50 @@ export function buildDiagram(
           `rooms.${key}: no room with that id or name in the system, so this block does nothing.`
         );
       }
+    }
+  }
+
+  // Every configured entity that Home Assistant does not have leaves its
+  // reading a dash, and the reason is invisible.  Say which ids are absent, path
+  // by path, so the YAML can be fixed without guessing.
+  const declared: Array<[string, string]> = [];
+  const declare = (path: string, entityId: string | undefined): void => {
+    if (entityId) {
+      declared.push([path, entityId]);
+    }
+  };
+  const declareAll = (path: string, entityIds: string[] | undefined): void =>
+    (entityIds ?? []).forEach((entityId, index) =>
+      declare(`${path}[${index}]`, entityId)
+    );
+  declareAll("outdoor", config.outdoor);
+  declareAll("heat_source.entities", config.heat_source?.entities);
+  for (const [key, entry] of Object.entries(circuitConfigs)) {
+    if (!usedCircuitConfigs.has(entry)) {
+      continue;
+    }
+    declare(`circuits.${key}.pump`, entry.pump);
+    declare(`circuits.${key}.flow`, entry.flow);
+    declare(`circuits.${key}.flow_temp`, entry.flow_temp);
+    declare(`circuits.${key}.return_temp`, entry.return_temp);
+    declare(`circuits.${key}.switch`, entry.switch);
+    declare(`circuits.${key}.mixer.position`, entry.mixer?.position);
+    declare(`circuits.${key}.mixer.temperature`, entry.mixer?.temperature);
+    declare(`circuits.${key}.mixer.target`, entry.mixer?.target);
+    declareAll(`circuits.${key}.entities`, entry.entities);
+  }
+  for (const [key, entry] of Object.entries(roomConfigs)) {
+    if (!usedRoomConfigs.has(entry)) {
+      continue;
+    }
+    declare(`rooms.${key}.climate`, entry.climate);
+    declare(`rooms.${key}.temperature`, entry.temperature);
+    declare(`rooms.${key}.emitter`, entry.emitter);
+    declareAll(`rooms.${key}.entities`, entry.entities);
+  }
+  for (const [path, entityId] of declared) {
+    if (!lookup(entityId)) {
+      warnings.push(`${path}: ${entityId} is not in Home Assistant.`);
     }
   }
 
